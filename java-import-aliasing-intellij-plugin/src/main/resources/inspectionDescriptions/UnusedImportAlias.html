@@ -1,0 +1,15 @@
+<html>
+<body>
+Reports an <code>@Import</code> whose alias is never used as a type in the annotated class or its nested
+types.
+<p>The quick-fix removes the <code>@Import</code>.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  @Import(type = java.util.Date.class, as = "JDate")
+  class Demo {
+    long timestamp;
+  }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

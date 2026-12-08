@@ -1,0 +1,27 @@
+<html>
+<body>
+Reports an <code>@Import</code> whose alias is the simple name of a different type that is otherwise
+visible in the same file.
+<p>Such an alias looks like the visible type but resolves to another one.</p>
+<p>The quick-fix renames the alias, and all its uses, to the name of the target type.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  import java.util.*;
+
+  @Import(type = java.time.Instant.class, as = "Date")
+  class Log {
+    Date createdAt;
+  }
+</code></pre>
+<p>After the quick-fix is applied:</p>
+<pre><code>
+  import java.util.*;
+
+  @Import(type = java.time.Instant.class, as = "Instant")
+  class Log {
+    Instant createdAt;
+  }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

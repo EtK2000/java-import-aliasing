@@ -1,0 +1,20 @@
+<html>
+<body>
+Reports <code>@Import</code> arguments the javac plugin rejects:
+<ul>
+  <li><code>type</code> that is a primitive or an array, rather than a class, interface, enum, record or
+    annotation;</li>
+  <li><code>as</code> that is not a string literal, such as a constant. The javac plugin reads the alias straight
+    off the parse tree, before javac evaluates constants, so only a literal (or literals joined with
+    <code>+</code>) works;</li>
+  <li><code>as</code> that is not a valid Java identifier.</li>
+</ul>
+<p>There is no quick-fix.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  @Import(type = java.util.Date.class, as = Names.DATE)
+  class Schedule { }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

@@ -18,7 +18,7 @@ compilation, so applying that plugin is all a consumer has to do.
 
 ## Layout
 
-An aggregator root over two builds:
+An aggregator root over three builds:
 
 ```
 java-import-aliasing/
@@ -26,13 +26,19 @@ java-import-aliasing/
 │   ├── java-import-aliasing-annotations/     #   the @Import / @Imports annotations (a plain jar)
 │   ├── java-import-aliasing-javac/           #   the javac plugin: the AST rewrite + service registration
 │   └── java-import-aliasing-gradle-plugin/   #   the Gradle plugin: wires ImportAlias into JavaCompile
-└── consumer/                                 # a runnable example that applies the plugin
+├── consumer/                                 # a runnable example that applies the plugin (+ manual/ IDE-review beds)
+└── java-import-aliasing-intellij-plugin/     # companion IDE plugin so IntelliJ/Android Studio resolve aliases
 ```
 
 `plugin/` is its own build, `includeBuild`-ed at the settings top level, so it stays independently
 publishable and still supplies the `com.etk2000.import-alias` plugin (plus the javac/annotations jars,
 by coordinate) to `consumer` with no publishing step. It has to be a separate build: Gradle won't let a
 subproject apply a plugin built by a sibling subproject in the same build.
+
+`java-import-aliasing-intellij-plugin/` is also its own build, `includeBuild`-ed so the IDE imports it
+as a module, but it's kept out of the core `build`/`check`: its IDE-platform dependency is ~1.5 GB, so
+build it only via the `buildIntellijPlugin` task below. See
+[its README](java-import-aliasing-intellij-plugin/README.md) and *IDE support* further down.
 
 ## Build
 
@@ -44,6 +50,8 @@ Everything runs from the root, no `-p` needed:
 ./gradlew clean          # clean everything
 ./gradlew :consumer:test # just the end-to-end demo
 ./gradlew publishPluginToMavenLocal   # publish annotations + javac + gradle-plugin (with marker) to ~/.m2
+./gradlew buildIntellijPlugin         # test + package the IDE plugin (pulls the ~1.5GB IDE platform on demand)
+./gradlew runIntellijPlugin           # launch a sandboxed IntelliJ IDEA with the IDE plugin preloaded
 ```
 
 > **Caveat:** `./gradlew clean build` in a single invocation deadlocks: a Gradle composite-build
@@ -105,7 +113,7 @@ Identifiers in every other position (variable names, method names, string litera
 names) are left byte-for-byte alone. The rewrite works on AST type nodes, never on raw tokens: see
 [`AliasTranslator`](plugin/java-import-aliasing-javac/src/main/java/com/etk2000/jia/javac/AliasTranslator.java).
 
-The rewrite follows Java's scoping rules, so a name means what it would in plain Java:
+The rewrite follows Java's scoping rules, so the compiler and the IDE agree on what a name means:
 
 * a variable wins over an alias before a `.`, as Java prefers a variable to a type there. With a field
   `Log Log`, `Log.info(...)` calls the field. That holds for fields, locals, parameters, lambda, catch,
@@ -153,6 +161,21 @@ for each compilation unit, runs a `TreeTranslator` that collects the `@Import` a
 scope and rewrites matching type nodes to their fully-qualified targets, before attribution resolves
 them. See [`plugin/java-import-aliasing-javac`](plugin/java-import-aliasing-javac) for the details.
 
+## IDE support (IntelliJ IDEA / Android Studio)
+
+IDEs analyze source with their own parser, so without help they flag every alias as an unresolved symbol.
+The companion [`java-import-aliasing-intellij-plugin`](java-import-aliasing-intellij-plugin/) makes aliases
+resolve in the editor (navigation, completion and quick docs included) and adds `@Import` inspections that
+mirror javac's errors. One artifact loads in both IntelliJ IDEA and Android Studio 2026.1+:
+
+```bash
+./gradlew buildIntellijPlugin   # → java-import-aliasing-intellij-plugin/build/distributions/*.zip
+./gradlew runIntellijPlugin     # or: launch a throwaway sandboxed IntelliJ IDEA with it preloaded
+```
+
+Install the zip via **Settings → Plugins → ⚙ → Install Plugin from Disk…**. Its
+[README](java-import-aliasing-intellij-plugin/README.md) covers what it does and its limitations.
+
 ## Licensing
 
 Two licenses, split so that using the toolchain carries no obligations while changing it does:
@@ -163,6 +186,7 @@ Two licenses, split so that using the toolchain carries no obligations while cha
 | `consumer`                                  | Apache-2.0        | example code, meant to be copied                      |
 | `plugin/java-import-aliasing-javac`         | LGPL-3.0-or-later | the alias rewrite itself                              |
 | `plugin/java-import-aliasing-gradle-plugin` | LGPL-3.0-or-later |                                                       |
+| `java-import-aliasing-intellij-plugin`      | LGPL-3.0-or-later |                                                       |
 
 **Applying the plugin to your project does not make your project copyleft.** Nothing here links into
 your program: `@Import` has `SOURCE` retention so it never reaches your bytecode, and the javac and

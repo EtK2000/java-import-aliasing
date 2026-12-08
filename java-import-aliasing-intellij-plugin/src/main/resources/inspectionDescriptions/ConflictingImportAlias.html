@@ -1,0 +1,16 @@
+<html>
+<body>
+Reports an <code>@Import</code> whose alias is the simple name of a different type that a single-type
+<code>import</code> statement already brings into the file.
+<p>A single name cannot refer to two different types in the same file.</p>
+<p>The quick-fix removes the <code>@Import</code>.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  import java.sql.Date;
+
+  @Import(type = java.util.Date.class, as = "Date")
+  class Schedule { }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

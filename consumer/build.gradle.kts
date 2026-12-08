@@ -18,3 +18,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
+
+tasks.named<JavaCompile>("compileTestJava") {
+    exclude("**/manual/InspectionErrorSamples.java")
+}

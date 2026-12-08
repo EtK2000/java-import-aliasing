@@ -1,0 +1,18 @@
+<html>
+<body>
+Reports an <code>@Import</code> target whose leading name would mean a different type where the alias is used.
+<p>The javac plugin replaces each alias with the target exactly as written, and javac then reads that text again
+at the use site. So the target's leading name must not be an alias declared on the same class, and must not be
+hidden at a use site by a nearer declaration (a nested class, a type parameter, a local class, or, before a
+<code>.</code>, a variable).</p>
+<p>The quick-fix writes the target fully qualified.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  import java.util.Map;
+
+  @Import(type = Map.Entry.class, as = "Map")
+  class Schedule { }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

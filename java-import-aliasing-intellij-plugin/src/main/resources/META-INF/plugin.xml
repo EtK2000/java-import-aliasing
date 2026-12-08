@@ -1,0 +1,66 @@
+<idea-plugin>
+	<id>com.etk2000.java-import-aliasing</id>
+	<name>Java Import Aliasing</name>
+	<vendor>etk2000</vendor>
+	<description><![CDATA[
+		Resolves <code>@Import(type = X.class, as = "Y")</code> type aliases in the editor so the alias
+		<code>Y</code> is understood as type <code>X</code>: no "cannot resolve symbol", plus navigation
+		and completion. Companion to the javac plugin that performs the compile-time rewrite.
+	]]></description>
+
+	<depends>com.intellij.java</depends>
+
+	<extensions defaultExtensionNs="com.intellij">
+		<lang.psiAugmentProvider implementation="com.etk2000.jia.intellij.AliasAugmentProvider" />
+		<!-- order="first" to win over JavaDocumentationProvider, which would otherwise render the bare synthetic header. -->
+		<lang.documentationProvider language="JAVA" implementationClass="com.etk2000.jia.intellij.AliasDocumentationProvider"
+			order="first" />
+		<!-- Suppresses false "incompatible types" errors from the alias-as-subclass model that javac's rewrite makes valid. -->
+		<daemon.highlightInfoFilter implementation="com.etk2000.jia.intellij.AliasHighlightInfoFilter" />
+		<!-- order="first" so runRemainingContributors still sees the Java contributors' items. -->
+		<completion.contributor language="JAVA" implementationClass="com.etk2000.jia.intellij.AliasCompletionContributor" order="first" />
+		<!-- order="first" to win ShowParameterInfoHandler's first-non-null-wins loop and replace the Java handler outright. -->
+		<codeInsight.parameterInfo language="JAVA" implementationClass="com.etk2000.jia.intellij.AliasParameterInfoHandler" order="first" />
+		<!-- Declarative inlay providers are additive with no replace mechanism, so each runs alongside its built-in
+		     and hints render twice; hence opt-in (isEnabledByDefault=false), with AliasInlayDuplicationNotifier offering
+		     to disable the duplicated built-in. -->
+		<codeInsight.declarativeInlayProvider language="JAVA"
+			implementationClass="com.etk2000.jia.intellij.AliasImplicitTypeInlayProvider"
+			isEnabledByDefault="false" group="TYPES_GROUP" providerId="jia.implicit.types"
+			bundle="messages.JiaBundle" nameKey="jia.implicit.types.name" descriptionKey="jia.implicit.types.description" />
+		<codeInsight.declarativeInlayProvider language="JAVA"
+			implementationClass="com.etk2000.jia.intellij.AliasLambdaParameterInlayProvider"
+			isEnabledByDefault="false" group="TYPES_GROUP" providerId="jia.implicit.lambdaParameter"
+			bundle="messages.JiaBundle" nameKey="jia.implicit.lambdaParameter.name"
+			descriptionKey="jia.implicit.lambdaParameter.description" />
+		<codeInsight.declarativeInlayProvider language="JAVA"
+			implementationClass="com.etk2000.jia.intellij.AliasMethodChainsInlayProvider"
+			isEnabledByDefault="false" group="TYPES_GROUP" providerId="jia.method.chains"
+			bundle="messages.JiaBundle" nameKey="jia.method.chains.name" descriptionKey="jia.method.chains.description" />
+		<notificationGroup id="Java Import Aliasing" displayType="BALLOON" />
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.RedundantImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Redundant @Import alias" enabledByDefault="true" level="WARNING" />
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.MisleadingImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Misleading @Import alias" enabledByDefault="true" level="WEAK WARNING" />
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.UnusedImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Unused @Import alias" enabledByDefault="true" level="WARNING" />
+		<!-- ERROR mirrors javac: a duplicate alias, or an alias name already bound by a single-type import, both fail compilation. -->
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.DuplicateImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Duplicate @Import alias" enabledByDefault="true" level="ERROR" />
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.ConflictingImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Conflicting @Import alias" enabledByDefault="true" level="ERROR" />
+		<!-- ERROR mirrors javac, which rejects these @Import arguments outright. -->
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.InvalidImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Invalid @Import" enabledByDefault="true" level="ERROR" />
+		<!-- ERROR mirrors javac, which rejects a target whose leading name another declaration captures. -->
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.ShadowedImportTargetInspection"
+			groupName="Java Import Aliasing" displayName="Shadowed @Import target" enabledByDefault="true" level="ERROR" />
+		<!-- ERROR mirrors javac: the alias's constructor sits in the host's package, the target's does not. -->
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.ProtectedAliasConstructorInspection"
+			groupName="Java Import Aliasing" displayName="Protected constructor through @Import alias" enabledByDefault="true"
+			level="ERROR" />
+		<!-- ERROR mirrors javac, which only ever rewrites an alias's bare name. -->
+		<localInspection language="JAVA" implementationClass="com.etk2000.jia.intellij.QualifiedImportAliasInspection"
+			groupName="Java Import Aliasing" displayName="Qualified @Import alias" enabledByDefault="true" level="ERROR" />
+	</extensions>
+</idea-plugin>

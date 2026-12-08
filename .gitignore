@@ -9,3 +9,5 @@ build/
 local.properties
 
 **/.DS_Store
+
+java-import-aliasing-intellij-plugin/.intellijPlatform

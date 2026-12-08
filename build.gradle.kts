@@ -28,3 +28,20 @@ tasks.register("publishPluginToMavenLocal") {
         "Publishes the annotations, javac plugin, and gradle plugin (with marker) to Maven Local."
     dependsOn(pluginBuild.task(":publishToMavenLocal"))
 }
+
+val intellijPluginBuild = gradle.includedBuild("java-import-aliasing-intellij-plugin")
+
+tasks.register("buildIntellijPlugin") {
+    group = "build"
+    description =
+        "Tests and packages the companion IntelliJ/Android Studio plugin (downloads the IDE platform on demand)."
+    dependsOn(intellijPluginBuild.task(":test"))
+    dependsOn(intellijPluginBuild.task(":buildPlugin"))
+}
+
+tasks.register("runIntellijPlugin") {
+    group = "run"
+    description =
+        "Launches a sandboxed IntelliJ IDEA with the import-alias IDE plugin preloaded (blocks until the IDE is closed)."
+    dependsOn(intellijPluginBuild.task(":runIde"))
+}

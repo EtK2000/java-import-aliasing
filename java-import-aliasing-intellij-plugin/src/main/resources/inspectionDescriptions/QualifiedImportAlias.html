@@ -1,0 +1,16 @@
+<html>
+<body>
+Reports an alias referenced through the class that declares it, such as <code>Fixture.JDate</code>.
+<p>An alias exists only as its bare name, inside the class that declares it and that class's nested classes.
+The javac plugin never rewrites a qualified reference, and can't see another file's aliases at all. Where the
+bare name already means the same alias, the quick-fix drops the qualifier.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  @Import(type = java.util.Date.class, as = "JDate")
+  class Fixture {
+      Fixture.JDate created;
+  }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

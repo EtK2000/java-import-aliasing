@@ -1,0 +1,15 @@
+<html>
+<body>
+Reports <code>new Alias(...)</code> that calls a protected constructor of a target in another package.
+<p>javac rejects it, because after the rewrite the call is <code>new Target(...)</code> from outside the target's
+package. An anonymous subclass (<code>new Alias() { }</code>) and <code>super(...)</code> from a subclass stay legal.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  @Import(type = lib.Base.class, as = "B")   // Base has only a protected constructor
+  class Factory {
+      Object make() { return new B(); }
+  }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

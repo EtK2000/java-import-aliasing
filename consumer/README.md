@@ -44,5 +44,5 @@ Requires a Java 21 toolchain (auto-provisioned via the foojay resolver).
 ## License
 
 Apache-2.0, unlike the LGPL toolchain it exercises. This module exists to be copied, so lifting
-`Demo.java` into your own project carries no copyleft. See
+`Demo.java` or a `manual/` sample into your own project carries no copyleft. See
 [*Licensing*](../README.md#licensing) for the repo-wide map.

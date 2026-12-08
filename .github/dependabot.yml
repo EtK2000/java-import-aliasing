@@ -11,7 +11,9 @@ updates:
         update-types: [ "minor", "patch" ]
 
   - package-ecosystem: gradle
-    directory: "/"
+    directories:
+      - "/"
+      - "/java-import-aliasing-intellij-plugin"
     schedule:
       interval: weekly
     groups:

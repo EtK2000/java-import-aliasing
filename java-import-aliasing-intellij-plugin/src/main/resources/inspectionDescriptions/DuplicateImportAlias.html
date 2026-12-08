@@ -1,0 +1,15 @@
+<html>
+<body>
+Reports an <code>@Import</code> whose alias is already declared by another <code>@Import</code> on the
+same type.
+<p>The javac plugin rejects the duplicate, so the code does not compile.</p>
+<p>The quick-fix removes the offending <code>@Import</code>.</p>
+<p><b>Example:</b></p>
+<pre><code>
+  @Import(type = java.util.Date.class, as = "D")
+  @Import(type = java.sql.Date.class, as = "D")
+  class Schedule { }
+</code></pre>
+<!-- tooltip end -->
+</body>
+</html>

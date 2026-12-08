@@ -12,4 +12,6 @@ rootProject.name = "java-import-aliasing"
 
 includeBuild("plugin")
 
+includeBuild("java-import-aliasing-intellij-plugin")
+
 include("consumer")
