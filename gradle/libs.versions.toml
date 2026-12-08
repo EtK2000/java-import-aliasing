@@ -1,0 +1,10 @@
+[versions]
+jdk = "21"
+junit = "6.1.3"
+
+[libraries]
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+
+[bundles]
+junit = ["junit-jupiter", "junit-platform-launcher"]
