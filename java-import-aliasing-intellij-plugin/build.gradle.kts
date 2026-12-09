@@ -1,4 +1,5 @@
 import org.jetbrains.changelog.Changelog
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -68,8 +69,53 @@ intellijPlatform {
     }
 }
 
+// Tests in this package need Android Studio's own plugins, so they run only in testAndroidStudio.
+val androidStudioTests = "com.etk2000.jia.intellij.androidstudio.*"
+
+// A compiled stand-in for the Android SDK. It's named android.jar because Android Studio's SDK documentation
+// provider only claims classes from a jar of that name, and compiled here because Android Studio's JBR has no javac.
+val androidSdkStub = sourceSets.create("androidSdkStub")
+val androidSdkStubJar = tasks.register<Jar>("androidSdkStubJar") {
+    from(androidSdkStub.output)
+    archiveFileName = "android.jar"
+    destinationDirectory = layout.buildDirectory.dir("androidSdkStub")
+}
+
+fun Test.useAndroidSdkStub() {
+    val stubJar = androidSdkStubJar.flatMap { it.archiveFile }
+    inputs.file(stubJar)
+    jvmArgumentProviders.add { listOf("-Djia.androidSdkStubJar=${stubJar.get().asFile.absolutePath}") }
+}
+
 tasks.test {
     useJUnit()
+    filter {
+        excludeTestsMatching(androidStudioTests)
+    }
+}
+
+val androidStudioVersion = "2026.2.2.11"
+
+intellijPlatformTesting {
+    runIde {
+        register("runAndroidStudio") {
+            type = IntelliJPlatformType.AndroidStudio
+            version = androidStudioVersion
+        }
+    }
+    testIde {
+        register("testAndroidStudio") {
+            type = IntelliJPlatformType.AndroidStudio
+            version = androidStudioVersion
+            task {
+                useJUnit()
+                useAndroidSdkStub()
+                filter {
+                    includeTestsMatching(androidStudioTests)
+                }
+            }
+        }
+    }
 }
 
 tasks.jar {

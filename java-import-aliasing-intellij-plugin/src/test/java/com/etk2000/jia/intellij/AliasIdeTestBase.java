@@ -1,6 +1,7 @@
 package com.etk2000.jia.intellij;
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.application.AccessToken;
 import com.intellij.psi.JavaPsiFacade;
@@ -80,6 +81,26 @@ public abstract class AliasIdeTestBase extends LightJavaCodeInsightFixtureTestCa
 		}
 		return text.contains("vuejs") || text.contains("VueLsp") || text.contains("StaleIndexes")
 				|| text.contains("Stubs` index");
+	}
+
+	protected static final String DOCUMENTED_ALIAS = "@com.etk2000.jia.Import(type = lib.Documented.class, as = \"DAlias\")\n";
+
+	/** Adds {@code lib.Documented}, whose type and constructor carry the Javadoc the documentation tests assert on. */
+	protected void addDocumentedClass() {
+		myFixture.addClass("package lib; /** Doc for the target type. */ public class Documented {\n"
+				+ "    /** Doc for the target constructor. */ public Documented(long t) {}\n"
+				+ "    public long z() { return 0; }\n"
+				+ "}");
+	}
+
+	protected static LookupElement lookupItem(LookupElement[] items, String lookupString) {
+		assertNotNull("completion was auto-inserted instead of showing a lookup", items);
+		for (LookupElement item : items) {
+			if (lookupString.equals(item.getLookupString())) {
+				return item;
+			}
+		}
+		throw new AssertionError("no completion item '" + lookupString + "' among " + List.of(items));
 	}
 
 	protected PsiClass addHost(String body) {

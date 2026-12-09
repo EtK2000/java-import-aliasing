@@ -150,8 +150,14 @@ equivalents: `./gradlew -p java-import-aliasing-intellij-plugin buildPlugin` / `
 Launches a throwaway sandboxed IntelliJ IDEA (the 2026.1 platform this plugin builds against) with the
 plugin already loaded, so nothing in your real IDE is touched. Open (or add as a Gradle project) the
 [`consumer`](../consumer) module inside it and the `JDate` alias resolves. The task blocks until you
-close that IDE window; it opens IntelliJ IDEA, not Android Studio, so to exercise the plugin in Android
-Studio specifically, install the zip above.
+close that IDE window.
+
+```bash
+./gradlew runAndroidStudioPlugin
+```
+
+The same in a sandboxed Android Studio. Some behaviour only shows in an Android project, such as quick docs
+on an alias of an Android SDK class, so open one in it.
 
 The [`consumer/.../manual`](../consumer/src/test/java/com/etk2000/jia/consumer/manual) directory holds
 the manual review beds: sample files you open and eyeball, as opposed to the automated headless
@@ -165,7 +171,9 @@ tests. `InspectionSamples` (each inspection highlights live; Alt-Enter runs its 
 The automated tests run headless under `buildIntellijPlugin`: per-feature tests in
 [`com.etk2000.jia.intellij`](src/test/java/com/etk2000/jia/intellij), which share the production package so
 the plugin classes can stay package-private, and full-daemon user journeys in
-[`e2e`](src/test/java/com/etk2000/jia/intellij/e2e). The manual tier is the sample files in
+[`e2e`](src/test/java/com/etk2000/jia/intellij/e2e). Tests in
+[`androidstudio`](src/test/java/com/etk2000/jia/intellij/androidstudio) need Android Studio's own plugins, so
+they run in a real Android Studio under `testAndroidStudio` instead of `test`. The manual tier is the sample files in
 [`consumer/.../manual`](../consumer/src/test/java/com/etk2000/jia/consumer/manual), opened in the sandbox
 IDE (see *Try it live* above).
 

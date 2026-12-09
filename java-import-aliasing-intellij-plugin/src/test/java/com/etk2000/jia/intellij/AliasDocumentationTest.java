@@ -13,13 +13,8 @@ import java.util.regex.Pattern;
 public class AliasDocumentationTest extends AliasIdeTestBase {
 
 	private PsiClass addDocumentedAliasHost() {
-		myFixture.addClass("package lib; /** Doc for the target type. */ public class Documented {\n"
-				+ "    /** Doc for the target constructor. */ public Documented(long t) {}\n"
-				+ "    public long z() { return 0; }\n"
-				+ "}");
-		return myFixture.addClass(
-				"@com.etk2000.jia.Import(type = lib.Documented.class, as = \"DAlias\")\n"
-						+ "public class DocHost { DAlias field; }");
+		addDocumentedClass();
+		return myFixture.addClass(DOCUMENTED_ALIAS + "public class DocHost { DAlias field; }");
 	}
 
 	public void testTypeDocDelegatesToTarget() {

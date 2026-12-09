@@ -1,12 +1,18 @@
 package com.etk2000.jia.intellij;
 
+import com.intellij.codeInsight.TargetElementUtil;
 import com.intellij.lang.documentation.AbstractDocumentationProvider;
 import com.intellij.lang.java.JavaDocumentationProvider;
+import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.psi.PsiClass;
 import com.intellij.ui.ColorUtil;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -45,6 +51,31 @@ final class AliasDocumentationProvider extends AbstractDocumentationProvider {
 			return delegate.generateHoverDoc(target, originalElement);
 		}
 		return rewriteDefinition(delegate.generateHoverDoc(element, originalElement), element);
+	}
+
+	/**
+	 * Swaps an alias under the caret for its target before any documentation target is built, so a provider that
+	 * claims the target's elements, like Android Studio's for SDK classes, documents the target rather than the alias.
+	 */
+	@Override
+	public @Nullable PsiElement getCustomDocumentationElement(
+			@NotNull Editor editor,
+			@NotNull PsiFile file,
+			@Nullable PsiElement contextElement,
+			int targetOffset
+	) {
+		if (DumbService.isDumb(file.getProject())) {
+			return null;
+		}
+		TargetElementUtil util = TargetElementUtil.getInstance();
+		// An open completion popup's selected item goes through getDocumentationElementForLookupItem instead.
+		int flags = util.getAllAccepted() & ~TargetElementUtil.LOOKUP_ITEM_ACCEPTED;
+		return aliasTarget(util.findTargetElement(editor, flags, targetOffset));
+	}
+
+	@Override
+	public @Nullable PsiElement getDocumentationElementForLookupItem(PsiManager psiManager, Object object, PsiElement element) {
+		return aliasTarget(object instanceof PsiElement lookedUp ? lookedUp : null);
 	}
 
 	private static @Nullable PsiElement aliasTarget(@Nullable PsiElement element) {

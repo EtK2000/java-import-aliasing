@@ -111,6 +111,7 @@ Everything runs from the root, no `-p` needed:
 ./gradlew publishPluginToMavenLocal   # publish annotations + javac + gradle-plugin (with marker) to ~/.m2
 ./gradlew buildIntellijPlugin         # test + package the IDE plugin (pulls the ~1.5GB IDE platform on demand)
 ./gradlew runIntellijPlugin           # launch a sandboxed IntelliJ IDEA with the IDE plugin preloaded
+./gradlew runAndroidStudioPlugin      # same, in a sandboxed Android Studio
 ```
 
 > **Caveat:** `./gradlew clean build` in a single invocation deadlocks: a Gradle composite-build
@@ -231,6 +232,7 @@ mirror javac's errors. One artifact loads in both IntelliJ IDEA and Android Stud
 ```bash
 ./gradlew buildIntellijPlugin   # → java-import-aliasing-intellij-plugin/build/distributions/*.zip
 ./gradlew runIntellijPlugin     # or: launch a throwaway sandboxed IntelliJ IDEA with it preloaded
+./gradlew runAndroidStudioPlugin  # or the same in Android Studio
 ```
 
 Released versions are on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37183-java-import-aliasing);

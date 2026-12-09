@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- In Android Studio, quick documentation on an alias of an Android SDK class (`android.R`, `View`, ...) now shows
+  that class's docs instead of a `class Alias extends Target` header.
+
 ## [1.0.1] - 2026-12-09
 
 - The Gradle plugin now works in Android modules (`com.android.application`, `library`,

@@ -34,8 +34,9 @@ val intellijPluginBuild = gradle.includedBuild("java-import-aliasing-intellij-pl
 tasks.register("buildIntellijPlugin") {
     group = "build"
     description =
-        "Tests and packages the companion IntelliJ/Android Studio plugin (downloads the IDE platform on demand)."
+        "Tests and packages the companion IntelliJ/Android Studio plugin (downloads IntelliJ IDEA and Android Studio on demand)."
     dependsOn(intellijPluginBuild.task(":test"))
+    dependsOn(intellijPluginBuild.task(":testAndroidStudio"))
     dependsOn(intellijPluginBuild.task(":buildPlugin"))
 }
 
@@ -44,4 +45,11 @@ tasks.register("runIntellijPlugin") {
     description =
         "Launches a sandboxed IntelliJ IDEA with the import-alias IDE plugin preloaded (blocks until the IDE is closed)."
     dependsOn(intellijPluginBuild.task(":runIde"))
+}
+
+tasks.register("runAndroidStudioPlugin") {
+    group = "run"
+    description =
+        "Launches a sandboxed Android Studio with the import-alias IDE plugin preloaded (blocks until the IDE is closed)."
+    dependsOn(intellijPluginBuild.task(":runAndroidStudio"))
 }
