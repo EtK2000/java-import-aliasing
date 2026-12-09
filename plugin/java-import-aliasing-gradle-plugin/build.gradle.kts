@@ -50,6 +50,7 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     dependsOn(functionalTestArtifacts)
     systemProperty("importAlias.version", project.version.toString())
+    systemProperty("importAlias.agpVersion", libs.plugins.android.application.get().version.requiredVersion)
     doFirst {
         systemProperty(
             "importAlias.artifactDirs",

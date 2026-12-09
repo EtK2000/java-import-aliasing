@@ -35,6 +35,10 @@ repositories {
 }
 ```
 
+Android modules work the same way: apply the plugin next to `com.android.application` (or `library`,
+`dynamic-feature`, `test`) in place of `java`, and it wires the main, unit-test, instrumented-test,
+test-fixtures and screenshot-test sources.
+
 **Gradle via JitPack.** JitPack serves the modules under `com.github.EtK2000.java-import-aliasing` and
 doesn't serve Gradle plugin markers, so the plugin id is mapped to its module by hand. Here `<version>`
 is the release tag, `v` included:
@@ -210,9 +214,10 @@ simple name of the qualified target (`java.util.@NonNull Date`).
 ## How it works
 
 The Gradle plugin configures every `JavaCompile` task to fork the compiler with the required
-`--add-exports` (the plugin uses javac's internal AST APIs) and adds `-Xplugin:ImportAlias` with the
-javac plugin on the processor path. During compilation the plugin hooks `TaskEvent.Kind.PARSE` and,
-for each compilation unit, runs a `TreeTranslator` that collects the `@Import` aliases per lexical
+`--add-exports` (the plugin uses javac's internal AST APIs) and puts the javac plugin on the processor
+path. It passes `-Xplugin:ImportAlias` only if the plugin is still on that path when javac runs (other
+plugins, such as the Android Gradle Plugin, can replace it). During compilation the plugin hooks
+`TaskEvent.Kind.PARSE` and, for each compilation unit, runs a `TreeTranslator` that collects the `@Import` aliases per lexical
 scope and rewrites matching type nodes to their fully-qualified targets, before attribution resolves
 them. See [`plugin/java-import-aliasing-javac`](plugin/java-import-aliasing-javac) for the details.
 

@@ -10,5 +10,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 junit = ["junit-jupiter", "junit-platform-launcher"]
 
 [plugins]
+# Only the gradle plugin's functional tests apply it, inside their TestKit builds
+android-application = { id = "com.android.application", version = "9.1.0" }
 gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 maven-central-publish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }

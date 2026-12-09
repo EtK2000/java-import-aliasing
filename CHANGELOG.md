@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- The Gradle plugin now works in Android modules (`com.android.application`, `library`,
+  `dynamic-feature` and `test`). Before, the Android Gradle Plugin replaced the processor path the
+  plugin set, so javac failed with `plug-in not found: ImportAlias`.
+- `@Import` now works in every Java source set (test fixtures, custom ones like `integrationTest`), not just
+  `main` and `test`.
+- A compile task whose processor path another plugin replaced (dropping the javac plugin) now builds and logs a
+  warning naming the task, instead of failing with `plug-in not found: ImportAlias`.
+
 ## [1.0.0] - 2026-12-09
 
 - First public release: the `@Import` type-alias annotations, the javac plugin that rewrites aliases
