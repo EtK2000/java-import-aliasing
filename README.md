@@ -66,9 +66,10 @@ repositories {
 }
 ```
 
-**IntelliJ IDEA / Android Studio.** Install *Java Import Aliasing* from the JetBrains Marketplace
-(**Settings → Plugins → Marketplace**), or install the zip attached to a GitHub release from disk (see
-*IDE support* below).
+**IntelliJ IDEA / Android Studio.** Install
+[*Java Import Aliasing*](https://plugins.jetbrains.com/plugin/37183-java-import-aliasing) from the JetBrains
+Marketplace (**Settings → Plugins → Marketplace**), or install the zip attached to a GitHub release from disk
+(see *IDE support* below).
 
 ## Layout
 
@@ -227,7 +228,8 @@ mirror javac's errors. One artifact loads in both IntelliJ IDEA and Android Stud
 ./gradlew runIntellijPlugin     # or: launch a throwaway sandboxed IntelliJ IDEA with it preloaded
 ```
 
-Install the zip via **Settings → Plugins → ⚙ → Install Plugin from Disk…**. Its
+Released versions are on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37183-java-import-aliasing);
+install a locally built zip via **Settings → Plugins → ⚙ → Install Plugin from Disk…**. Its
 [README](java-import-aliasing-intellij-plugin/README.md) covers what it does and its limitations.
 
 ## Licensing
