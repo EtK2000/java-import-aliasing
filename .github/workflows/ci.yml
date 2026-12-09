@@ -9,10 +9,11 @@ on:
 permissions:
   contents: read
 
-# Master runs are never cancelled: a newer push would otherwise cancel a release half-way through publishing.
+# Master runs each get their own group: never cancelled (that could stop a release half-way through publishing),
+# and never queued behind a release that's still publishing.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -79,6 +80,10 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: [ build, intellij-plugin, release-scripts ]
     runs-on: ubuntu-latest
+    # A run that waits here sees master moved and leaves the release to the newest run.
+    concurrency:
+      group: ${{ github.workflow }}-release
+      cancel-in-progress: false
     permissions:
       contents: write
     outputs:
