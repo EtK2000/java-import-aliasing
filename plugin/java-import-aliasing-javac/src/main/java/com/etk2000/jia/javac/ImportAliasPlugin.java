@@ -12,6 +12,10 @@ import com.sun.tools.javac.util.Context;
  */
 public class ImportAliasPlugin implements Plugin {
 
+	/** Created by javac's service loader. */
+	public ImportAliasPlugin() {
+	}
+
 	@Override
 	public String getName() {
 		return "ImportAlias";

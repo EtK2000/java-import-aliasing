@@ -1,0 +1,6 @@
+# JitPack serves this repo's modules as com.github.EtK2000.java-import-aliasing:<module>:<tag>. Stamping that group
+# and the tag into the build makes the Gradle plugin ask for its javac/annotations jars at those same coordinates.
+jdk:
+  - openjdk21
+install:
+  - ./gradlew publishPluginToMavenLocal -PreleaseGroup=com.github.EtK2000.java-import-aliasing -PreleaseVersion="$VERSION" --stacktrace

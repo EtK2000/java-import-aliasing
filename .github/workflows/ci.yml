@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
+# Master runs are never cancelled: a newer push would otherwise cancel a release half-way through publishing.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -23,15 +24,10 @@ jobs:
         jdk: [ "21", "25", "27" ]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: "21"
+          persist-credentials: false
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
+      - uses: ./.github/actions/setup-gradle-build
 
       - run: ./gradlew build -PimportAlias.jdk=${{ matrix.jdk }} --stacktrace
 
@@ -50,15 +46,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: "21"
+          persist-credentials: false
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
+      - uses: ./.github/actions/setup-gradle-build
 
       - run: ./gradlew buildIntellijPlugin --stacktrace
 
@@ -69,3 +60,210 @@ jobs:
           name: test-reports-intellij-plugin
           path: "java-import-aliasing-intellij-plugin/build/reports/tests/"
           if-no-files-found: ignore
+
+  release-scripts:
+    name: release-scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: bash .github/scripts/test-release-scripts.sh
+
+  # Release: every push to master that passes the jobs above. See RELEASING.md.
+  # Each publish job skips its upload (with a notice) until its secrets exist, and can be re-run on its own.
+
+  prepare-release:
+    name: release / prepare
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [ build, intellij-plugin, release-scripts ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.prepare.outputs.released }}
+      version: ${{ steps.prepare.outputs.version }}
+      tag: ${{ steps.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - id: prepare
+        run: bash .github/scripts/prepare-release.sh
+
+  publish-maven-central:
+    name: release / Maven Central
+    needs: prepare-release
+    if: needs.prepare-release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.upload.outcome == 'success' }}
+    env:
+      ORG_GRADLE_PROJECT_releaseVersion: ${{ needs.prepare-release.outputs.version }}
+      ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+      ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+      ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: true
+
+      - if: env.ORG_GRADLE_PROJECT_mavenCentralPassword == '' || env.ORG_GRADLE_PROJECT_signingInMemoryKey == ''
+        run: echo "::notice::Maven Central skipped - MAVEN_CENTRAL_USERNAME/PASSWORD or SIGNING_KEY secret not set"
+
+      - id: upload
+        if: env.ORG_GRADLE_PROJECT_mavenCentralPassword != '' && env.ORG_GRADLE_PROJECT_signingInMemoryKey != ''
+        run: ./gradlew -p plugin publishAndReleaseToMavenCentral --stacktrace
+
+  # The Gradle plugin pulls the javac/annotations jars from Maven Central at its own version, so it is only published
+  # once that version is downloadable there.
+  publish-gradle-plugin-portal:
+    name: release / Gradle Plugin Portal
+    needs: [ prepare-release, publish-maven-central ]
+    if: needs.prepare-release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    env:
+      ORG_GRADLE_PROJECT_releaseVersion: ${{ needs.prepare-release.outputs.version }}
+      GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+      GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+      CENTRAL_PUBLISHED: ${{ needs.publish-maven-central.outputs.published }}
+    steps:
+      - if: env.GRADLE_PUBLISH_SECRET == ''
+        run: echo "::notice::Gradle Plugin Portal skipped - GRADLE_PUBLISH_KEY/SECRET secret not set"
+
+      - if: env.GRADLE_PUBLISH_SECRET != '' && env.CENTRAL_PUBLISHED != 'true'
+        run: echo "::warning::Gradle Plugin Portal skipped - Maven Central did not publish $ORG_GRADLE_PROJECT_releaseVersion, which the plugin needs"
+
+      - name: Wait for the jars on Maven Central
+        if: env.GRADLE_PUBLISH_SECRET != '' && env.CENTRAL_PUBLISHED == 'true'
+        run: |
+          version=$ORG_GRADLE_PROJECT_releaseVersion
+          for module in java-import-aliasing-annotations java-import-aliasing-javac; do
+            url="https://repo1.maven.org/maven2/com/etk2000/$module/$version/$module-$version.pom"
+            for _ in $(seq 1 120); do
+              if curl -sfI "$url" > /dev/null; then
+                echo "$module $version is on Maven Central"
+                continue 2
+              fi
+              sleep 30
+            done
+            echo "::error::$module $version is still not on Maven Central after 60 minutes: $url"
+            exit 1
+          done
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: true
+
+      - if: env.GRADLE_PUBLISH_SECRET != '' && env.CENTRAL_PUBLISHED == 'true'
+        run: ./gradlew -p plugin :java-import-aliasing-gradle-plugin:publishPlugins --stacktrace
+
+  # Always builds the plugin zip (for the GitHub Release); uploads to the Marketplace only once PUBLISH_TOKEN exists.
+  publish-jetbrains-marketplace:
+    name: release / JetBrains Marketplace
+    needs: prepare-release
+    if: needs.prepare-release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    env:
+      ORG_GRADLE_PROJECT_releaseVersion: ${{ needs.prepare-release.outputs.version }}
+      PUBLISH_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+      CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+      PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+      PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: true
+
+      - run: ./gradlew -p java-import-aliasing-intellij-plugin buildPlugin --stacktrace
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: intellij-plugin-zip
+          path: java-import-aliasing-intellij-plugin/build/distributions/*.zip
+          if-no-files-found: error
+
+      - if: env.PUBLISH_TOKEN == ''
+        run: echo "::notice::JetBrains Marketplace skipped - JETBRAINS_MARKETPLACE_TOKEN secret not set"
+
+      - if: env.PUBLISH_TOKEN != ''
+        run: ./gradlew -p java-import-aliasing-intellij-plugin publishPlugin --stacktrace
+
+  # Needs only the zip the Marketplace job builds before uploading, so a rejected Marketplace upload doesn't block it.
+  github-release:
+    name: release / GitHub Release
+    needs: [ prepare-release, publish-jetbrains-marketplace ]
+    if: ${{ !cancelled() && needs.prepare-release.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ORG_GRADLE_PROJECT_releaseVersion: ${{ needs.prepare-release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: true
+
+      - run: ./gradlew -p plugin jar sourcesJar --stacktrace
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: intellij-plugin-zip
+          path: dist/
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          bash .github/scripts/changelog-section.sh "$VERSION" > release-notes.md
+          cp plugin/*/build/libs/*-"$VERSION".jar plugin/*/build/libs/*-"$VERSION"-sources.jar dist/
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists; replacing its assets"
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file release-notes.md --verify-tag dist/*
+          fi
+
+  # JitPack builds a tag the first time someone requests it; this requests it right away so a broken build shows up
+  # here instead of for the first user. Enabled by the JITPACK_ENABLED repository variable (needs a public repo).
+  jitpack:
+    name: release / JitPack
+    needs: prepare-release
+    if: needs.prepare-release.outputs.released == 'true' && vars.JITPACK_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Request the JitPack build
+        env:
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          url="https://jitpack.io/com/github/$GITHUB_REPOSITORY/$TAG/build.log"
+          echo "Requesting $url"
+          curl -sS --retry 3 --max-time 1100 "$url" -o build.log
+          tail -n 40 build.log
+          grep -q "BUILD SUCCESS" build.log || { echo "::error::JitPack build of $TAG failed (log above)"; exit 1; }

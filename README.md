@@ -16,6 +16,60 @@ compiles exactly as if you had written `java.util.Date` everywhere. The annotati
 retention, so it never reaches the bytecode. A companion Gradle plugin wires the javac plugin into
 compilation, so applying that plugin is all a consumer has to do.
 
+## Installation
+
+Replace `<version>` below with the latest [release](https://github.com/EtK2000/java-import-aliasing/releases)
+(changes are listed in [CHANGELOG.md](CHANGELOG.md)).
+
+**Gradle (Plugin Portal + Maven Central).** The plugin adds the javac plugin and the annotations from
+Maven Central, so the project needs `mavenCentral()`:
+
+```kotlin
+plugins {
+    java
+    id("com.etk2000.import-alias") version "<version>"
+}
+
+repositories {
+    mavenCentral()
+}
+```
+
+**Gradle via JitPack.** JitPack serves the modules under `com.github.EtK2000.java-import-aliasing` and
+doesn't serve Gradle plugin markers, so the plugin id is mapped to its module by hand. Here `<version>`
+is the release tag, `v` included:
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven("https://jitpack.io")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.etk2000.import-alias") {
+                useModule("com.github.EtK2000.java-import-aliasing:java-import-aliasing-gradle-plugin:${requested.version}")
+            }
+        }
+    }
+}
+
+// build.gradle.kts
+plugins {
+    java
+    id("com.etk2000.import-alias") version "<version>"
+}
+
+repositories {
+    maven("https://jitpack.io")
+}
+```
+
+**IntelliJ IDEA / Android Studio.** Install *Java Import Aliasing* from the JetBrains Marketplace
+(**Settings → Plugins → Marketplace**), or install the zip attached to a GitHub release from disk (see
+*IDE support* below).
+
 ## Layout
 
 An aggregator root over three builds:

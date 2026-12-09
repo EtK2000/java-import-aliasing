@@ -1,3 +1,8 @@
+plugins {
+    alias(libs.plugins.gradle.plugin.publish) apply false
+    alias(libs.plugins.maven.central.publish) apply false
+}
+
 val jdkVersion = libs.versions.jdk.get()
 
 val projectUrl = "https://github.com/EtK2000/java-import-aliasing"
@@ -22,9 +27,37 @@ val licenseMetadata = mapOf(
     )
 )
 
+// Release CI passes -PreleaseVersion (the version being released: the tag without its v). JitPack passes the tag
+// itself, plus -PreleaseGroup, since it serves artifacts under its own com.github.* group. The gradle plugin stamps
+// both into import-alias.properties, so it asks for the javac/annotations artifacts at the coordinates they were
+// actually published under.
+val releaseGroup = providers.gradleProperty("releaseGroup").getOrElse("com.etk2000")
+val releaseVersion = providers.gradleProperty("releaseVersion").getOrElse("0.0.0-SNAPSHOT")
+
+// Without a key (local builds, JitPack) artifacts are published unsigned; Maven Central rejects unsigned uploads.
+val signingKeyPresent = providers.gradleProperty("signingInMemoryKey").isPresent
+
 allprojects {
-    group = "com.etk2000"
-    version = "1.0.0"
+    group = releaseGroup
+    version = releaseVersion
+
+    pluginManager.withPlugin("com.gradle.plugin-publish") {
+        configure<GradlePluginDevelopmentExtension> {
+            website = projectUrl
+            vcsUrl = "$projectUrl.git"
+        }
+    }
+
+    pluginManager.withPlugin("com.vanniktech.maven.publish") {
+        configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
+            // Release CI runs publishAndReleaseToMavenCentral; plain publishToMavenCentral only uploads a deployment
+            // that waits on central.sonatype.com to be published or dropped by hand (a dry run).
+            publishToMavenCentral()
+            if (signingKeyPresent) {
+                signAllPublications()
+            }
+        }
+    }
 
     pluginManager.withPlugin("java") {
         configure<JavaPluginExtension> {

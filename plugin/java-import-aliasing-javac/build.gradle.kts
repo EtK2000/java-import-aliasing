@@ -1,6 +1,6 @@
 plugins {
     `java-library`
-    `maven-publish`
+    id("com.vanniktech.maven.publish")
 }
 
 description = "javac plugin that rewrites @Import type aliases to their real types during compilation."
@@ -20,20 +20,17 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(javacExports)
 }
 
+tasks.withType<Javadoc>().configureEach {
+    (options as CoreJavadocOptions).addMultilineStringsOption("-add-exports").value =
+        javacExports.map { it.removePrefix("--add-exports=") }
+}
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     jvmArgs(javacExports)
     if (importAliasTestJdk.isPresent) {
         javaLauncher = javaToolchains.launcherFor {
             languageVersion = JavaLanguageVersion.of(importAliasTestJdk.get())
-        }
-    }
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            from(components["java"])
         }
     }
 }

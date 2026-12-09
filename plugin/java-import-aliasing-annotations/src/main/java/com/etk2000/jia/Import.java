@@ -15,7 +15,9 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.SOURCE)
 @Repeatable(Imports.class)
 public @interface Import {
+	/** {@return the type the alias stands for} */
 	Class<?> type();
 
+	/** {@return the alias, written wherever {@link #type()} is meant within the annotated type} */
 	String as();
 }

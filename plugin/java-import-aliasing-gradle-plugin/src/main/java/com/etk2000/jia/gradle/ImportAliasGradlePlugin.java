@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
+/**
+ * The {@code com.etk2000.import-alias} plugin: runs the import-alias javac plugin in every {@code JavaCompile}
+ * task and puts the {@code @Import} annotations on the compile-only classpaths.
+ */
 public class ImportAliasGradlePlugin implements Plugin<Project> {
 	private static final String COMPILER_CONFIGURATION = "importAliasCompiler";
 
@@ -19,6 +23,10 @@ public class ImportAliasGradlePlugin implements Plugin<Project> {
 	private static final String JAVAC_PLUGIN = coordinate("java-import-aliasing-javac");
 
 	private static final List<String> ADD_EXPORTS = List.of(BUILD_INFO.getProperty("addExports").split(" "));
+
+	/** Created by Gradle when the plugin is applied. */
+	public ImportAliasGradlePlugin() {
+	}
 
 	@Override
 	public void apply(Project project) {

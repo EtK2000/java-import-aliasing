@@ -8,3 +8,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 
 [bundles]
 junit = ["junit-jupiter", "junit-platform-launcher"]
+
+[plugins]
+gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
+maven-central-publish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }

@@ -1,6 +1,7 @@
 plugins {
     `java-gradle-plugin`
-    `maven-publish`
+    id("com.gradle.plugin-publish")
+    id("com.vanniktech.maven.publish")
 }
 
 description = "Gradle plugin that wires the import-alias annotations and javac plugin into a build."
@@ -25,6 +26,9 @@ gradlePlugin {
         create("importAlias") {
             id = "com.etk2000.import-alias"
             implementationClass = "com.etk2000.jia.gradle.ImportAliasGradlePlugin"
+            displayName = "Java Import Aliasing"
+            description = project.description
+            tags = listOf("java", "javac", "import", "alias", "type-alias")
         }
     }
 }
@@ -45,18 +49,11 @@ dependencies {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     dependsOn(functionalTestArtifacts)
+    systemProperty("importAlias.version", project.version.toString())
     doFirst {
         systemProperty(
             "importAlias.artifactDirs",
             functionalTestArtifacts.files.joinToString(File.pathSeparator) { it.parentFile.absolutePath }
         )
-    }
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            from(components["java"])
-        }
     }
 }

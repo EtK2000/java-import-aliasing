@@ -9,5 +9,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.SOURCE)
 public @interface Imports {
+	/** {@return the repeated declarations; javac creates this container, so you never write it yourself} */
 	Import[] value();
 }

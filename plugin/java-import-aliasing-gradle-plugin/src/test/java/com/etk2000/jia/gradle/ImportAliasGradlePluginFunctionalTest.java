@@ -63,7 +63,8 @@ class ImportAliasGradlePluginFunctionalTest {
 				""");
 
 		final var output = runner("printProcessorPath").build().getOutput();
-		assertTrue(output.contains("PROC=java-import-aliasing-javac-1.0.0.jar"), output);
+		final var version = System.getProperty("importAlias.version");
+		assertTrue(output.contains("PROC=java-import-aliasing-javac-" + version + ".jar"), output);
 	}
 
 	@Test
