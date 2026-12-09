@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-09
+
 - The Gradle plugin now works in Android modules (`com.android.application`, `library`,
   `dynamic-feature` and `test`). Before, the Android Gradle Plugin replaced the processor path the
   plugin set, so javac failed with `plug-in not found: ImportAlias`.
