@@ -43,6 +43,32 @@ jobs:
             plugin/*/build/reports/tests/
           if-no-files-found: ignore
 
+  # The IDEs plugin-verifier checks, and the build's own, by their .intellijPlatform/ides folder names (see
+  # printCiIdes in the plugin's build.gradle.kts). The IDE jobs cache each extracted IDE under that name, which
+  # includes its version.
+  ides:
+    name: ides
+    runs-on: ubuntu-latest
+    outputs:
+      platform: ${{ fromJSON(steps.list.outputs.json).platform }}
+      verify: ${{ toJSON(fromJSON(steps.list.outputs.json).verify) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: "true"
+
+      # shell: bash adds pipefail, so a Gradle failure fails the step instead of passing a partial or empty list on.
+      - id: list
+        shell: bash
+        run: |
+          json=$(./gradlew -q :java-import-aliasing-intellij-plugin:printCiIdes | tail -n 1)
+          [ -n "$json" ]
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
   intellij-plugin:
     name: intellij-plugin
     runs-on: ubuntu-latest
@@ -53,6 +79,25 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle-build
 
+      # The build's IDEs, without JetBrains' release feed, so this job doesn't depend on it. shell: bash adds
+      # pipefail, as in the ides job.
+      - id: ides
+        shell: bash
+        run: |
+          json=$(./gradlew -q :java-import-aliasing-intellij-plugin:printCiBuildIdes | tail -n 1)
+          [ -n "$json" ]
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: java-import-aliasing-intellij-plugin/.intellijPlatform/ides/${{ fromJSON(steps.ides.outputs.json).platform }}
+          key: intellij-ide-${{ runner.os }}-${{ fromJSON(steps.ides.outputs.json).platform }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: java-import-aliasing-intellij-plugin/.intellijPlatform/ides/${{ fromJSON(steps.ides.outputs.json).androidStudio }}
+          key: intellij-ide-${{ runner.os }}-${{ fromJSON(steps.ides.outputs.json).androidStudio }}
+
       - run: ./gradlew buildIntellijPlugin --stacktrace
 
       - name: Upload test reports
@@ -61,6 +106,49 @@ jobs:
         with:
           name: test-reports-intellij-plugin
           path: "java-import-aliasing-intellij-plugin/build/reports/tests/"
+          if-no-files-found: ignore
+
+  # JetBrains' plugin verifier, the check the Marketplace runs on upload: compatibility with the IDEs the plugin
+  # supports, and no internal API use. One job per IDE, each on its own runner disk.
+  plugin-verifier:
+    name: plugin-verifier (${{ matrix.ide }})
+    needs: ides
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ide: ${{ fromJSON(needs.ides.outputs.verify) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-gradle-build
+        with:
+          cache-read-only: "true"
+
+      # The build platform compiles the plugin; the matrix IDE is the one verified.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: java-import-aliasing-intellij-plugin/.intellijPlatform/ides/${{ needs.ides.outputs.platform }}
+          key: intellij-ide-${{ runner.os }}-${{ needs.ides.outputs.platform }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: java-import-aliasing-intellij-plugin/.intellijPlatform/ides/${{ matrix.ide }}
+          key: intellij-ide-${{ runner.os }}-${{ matrix.ide }}
+
+      # Through env, not pasted into the script: the IDE names come from JetBrains' release feed.
+      - run: ./gradlew verifyIntellijPlugin -PverifyIde="$VERIFY_IDE" --stacktrace
+        env:
+          VERIFY_IDE: ${{ matrix.ide }}
+
+      - name: Upload verifier reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-verifier-reports-${{ matrix.ide }}
+          path: "java-import-aliasing-intellij-plugin/build/reports/pluginVerifier/"
           if-no-files-found: ignore
 
   release-scripts:
@@ -79,7 +167,7 @@ jobs:
   release:
     name: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [ build, intellij-plugin, release-scripts ]
+    needs: [ build, intellij-plugin, plugin-verifier, release-scripts ]
     concurrency:
       group: ${{ github.workflow }}-release
       cancel-in-progress: false

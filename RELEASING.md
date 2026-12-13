@@ -4,7 +4,7 @@ Every push to `master` that passes CI is released automatically as the next patc
 
 ## How a release happens
 
-After the `build`, `intellij-plugin` and `release-scripts` jobs pass on a push to `master`, the
+After the `build`, `intellij-plugin`, `plugin-verifier` and `release-scripts` jobs pass on a push to `master`, the
 `release / …` jobs run. They live in [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 [`ci.yml`](.github/workflows/ci.yml) calls one run at a time, so two releases never publish side by side:
 

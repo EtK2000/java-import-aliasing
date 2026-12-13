@@ -180,7 +180,8 @@ IDE (see *Try it live* above).
 
 `./gradlew verifyIntellijPlugin` runs JetBrains' plugin verifier against the latest release of every IntelliJ IDEA
 version the plugin supports, newer ones included, and the pinned Android Studio. It fails on compatibility
-problems and on internal API use, which the Marketplace flags. `-PverifyIde=IU-2026.2.6` checks a single IDE.
+problems and on internal API use, which the Marketplace flags. `-PverifyIde=IU-2026.2.6` checks a single IDE. CI
+runs one job per IDE, and a release waits for them all to pass.
 
 ## License
 

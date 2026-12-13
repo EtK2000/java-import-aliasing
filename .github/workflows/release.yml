@@ -126,6 +126,19 @@ jobs:
         with:
           cache-read-only: true
 
+      # The IDE the plugin builds against, from the cache CI's IDE jobs save (see ci.yml).
+      - id: ides
+        shell: bash
+        run: |
+          json=$(./gradlew -q -p java-import-aliasing-intellij-plugin printCiBuildIdes | tail -n 1)
+          [ -n "$json" ]
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: java-import-aliasing-intellij-plugin/.intellijPlatform/ides/${{ fromJSON(steps.ides.outputs.json).platform }}
+          key: intellij-ide-${{ runner.os }}-${{ fromJSON(steps.ides.outputs.json).platform }}
+
       - run: ./gradlew -p java-import-aliasing-intellij-plugin buildPlugin --stacktrace
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
