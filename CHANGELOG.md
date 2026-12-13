@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An alias's constructors now keep the target constructor's annotations, on the constructor and on each
   parameter, including the external ones a library like the Android SDK ships separately. Checks that read
   them, like Android lint's `@IntDef` check, now apply through the alias.
+- Calling a constructor through an alias of a generic class (`new Alias<String>("x")`, `new Alias<>(1)`) no longer
+  shows a false error, and the target's type-parameter bounds are now checked through the alias, as javac does.
 
 ## [1.0.1] - 2026-12-09
 

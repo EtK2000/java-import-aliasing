@@ -16,8 +16,10 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiModifierListOwner;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiRecordComponent;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypeParameter;
+import com.intellij.psi.PsiTypeParameterListOwner;
 import com.intellij.psi.augment.PsiAugmentProvider;
 import com.intellij.psi.impl.light.LightMethodBuilder;
 import com.intellij.psi.impl.light.LightModifierList;
@@ -25,7 +27,6 @@ import com.intellij.psi.impl.light.LightParameter;
 import com.intellij.psi.impl.light.LightParameterListBuilder;
 import com.intellij.psi.impl.light.LightPsiClassBuilder;
 import com.intellij.psi.impl.light.LightTypeParameterBuilder;
-import com.intellij.psi.impl.light.LightTypeParameterListBuilder;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Injects a synthetic {@code Y extends X} inner class for each {@code @Import}, so the alias resolves in the
@@ -95,38 +97,62 @@ final class AliasAugmentProvider extends PsiAugmentProvider {
 		synthetic.setOriginInfo("import-alias");
 		synthetic.getModifierList().addModifier(PsiModifier.PUBLIC);
 		synthetic.getModifierList().addModifier(PsiModifier.STATIC);
-		mirrorTypeParametersAndExtends(synthetic, target, targetClass);
+		PsiSubstitutor toAlias = mirrorTypeParametersAndExtends(synthetic, target, targetClass);
 		if (targetClass != null && !targetClass.isInterface()) {
-			mirrorConstructors(synthetic, alias, targetClass);
+			mirrorConstructors(synthetic, alias, targetClass, toAlias);
 		}
 		return synthetic;
 	}
 
-	private void mirrorTypeParametersAndExtends(
+	/** Returns the substitutor from the target's type parameters to the alias's own. */
+	private @NotNull PsiSubstitutor mirrorTypeParametersAndExtends(
 			@NotNull LightPsiClassBuilder synthetic,
 			@NotNull PsiClassType target,
 			@Nullable PsiClass targetClass
 	) {
 		if (targetClass == null || !targetClass.hasTypeParameters()) {
 			synthetic.getExtendsList().addReference(target);
-			return;
+			return PsiSubstitutor.EMPTY;
 		}
+		PsiSubstitutor toAlias = copyTypeParameters(targetClass.getTypeParameters(), synthetic, PsiSubstitutor.EMPTY,
+				synthetic.getTypeParameterList()::addParameter);
 		PsiElementFactory factory = JavaPsiFacade.getElementFactory(synthetic.getProject());
-		LightTypeParameterListBuilder typeParameters = synthetic.getTypeParameterList();
-		PsiTypeParameter[] targetParameters = targetClass.getTypeParameters();
-		PsiType[] arguments = new PsiType[targetParameters.length];
-		for (int i = 0; i < targetParameters.length; i++) {
-			LightTypeParameterBuilder parameter = new LightTypeParameterBuilder(targetParameters[i].getName(), synthetic, i);
-			typeParameters.addParameter(parameter);
-			arguments[i] = factory.createType(parameter);
+		synthetic.getExtendsList().addReference(factory.createType(targetClass, toAlias));
+		return toAlias;
+	}
+
+	/**
+	 * Gives {@code owner} a copy of each of {@code originals}, named and bounded like it, and returns {@code base}
+	 * extended to map each original to its copy. Bounds go through that substitutor, so one that names another
+	 * type parameter ({@code <U extends T>}) names the copy.
+	 */
+	private static @NotNull PsiSubstitutor copyTypeParameters(
+			PsiTypeParameter @NotNull [] originals,
+			@NotNull PsiTypeParameterListOwner owner,
+			@NotNull PsiSubstitutor base,
+			@NotNull Consumer<PsiTypeParameter> add
+	) {
+		PsiElementFactory factory = JavaPsiFacade.getElementFactory(owner.getProject());
+		LightTypeParameterBuilder[] copies = new LightTypeParameterBuilder[originals.length];
+		PsiSubstitutor substitutor = base;
+		for (int i = 0; i < originals.length; i++) {
+			copies[i] = new LightTypeParameterBuilder(originals[i].getName(), owner, i);
+			substitutor = substitutor.put(originals[i], factory.createType(copies[i]));
 		}
-		synthetic.getExtendsList().addReference(factory.createType(targetClass, arguments));
+		for (int i = 0; i < originals.length; i++) {
+			for (PsiClassType bound : originals[i].getExtendsListTypes()) {
+				copies[i].getExtendsList().addReference((PsiClassType) substitutor.substitute(bound));
+			}
+			add.accept(copies[i]);
+		}
+		return substitutor;
 	}
 
 	private void mirrorConstructors(
 			@NotNull LightPsiClassBuilder synthetic,
 			@NotNull String alias,
-			@NotNull PsiClass target
+			@NotNull PsiClass target,
+			@NotNull PsiSubstitutor toAlias
 	) {
 		PsiMethod[] constructors = target.getConstructors();
 		if (constructors.length == 0) {
@@ -142,12 +168,15 @@ final class AliasAugmentProvider extends PsiAugmentProvider {
 				continue;
 			}
 			LightMethodBuilder mirrored = constructor(synthetic, alias, constructor, access);
+			PsiSubstitutor toMirrored = copyTypeParameters(constructor.getTypeParameters(), mirrored, toAlias,
+					mirrored::addTypeParameter);
 			for (PsiParameter parameter : constructor.getParameterList().getParameters()) {
-				mirrored.addParameter(new LightParameter(parameter.getName(), parameter.getType(), mirrored,
-						JavaLanguage.INSTANCE, new MirroredAnnotations(parameter), parameter.isVarArgs()));
+				PsiType type = toMirrored.substitute(parameter.getType());
+				mirrored.addParameter(new LightParameter(parameter.getName(), type, mirrored, JavaLanguage.INSTANCE,
+						new MirroredAnnotations(parameter), parameter.isVarArgs()));
 			}
 			for (PsiClassType thrown : constructor.getThrowsList().getReferencedTypes()) {
-				mirrored.addException(thrown);
+				mirrored.addException((PsiClassType) toMirrored.substitute(thrown));
 			}
 			synthetic.addMethod(mirrored);
 		}

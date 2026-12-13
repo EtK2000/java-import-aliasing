@@ -24,6 +24,12 @@ public class AliasConstructorTest extends AliasIdeTestBase {
 		myFixture.addClass("package lib; public @interface Importance {}");
 		myFixture.addClass("package lib; public class Annotated { public Annotated(@Importance int a, long b) {} }");
 		myFixture.addClass("package lib; public class Old { @Deprecated public Old() {} }");
+		myFixture.addClass("package lib; public class Boxed<T> { public Boxed(T t) {} }");
+		myFixture.addClass("package lib; public class Many<T> { @SafeVarargs public Many(T... ts) {} }");
+		myFixture.addClass("package lib; public class NumberBox<T extends Number> { public NumberBox(T t) {} }");
+		myFixture.addClass("package lib; public class Box<T> { public <U extends T> Box(U u) {} }");
+		myFixture.addClass("package lib; public class Failing<E extends Exception> { public Failing() throws E {} }");
+		myFixture.addClass("package lib; public class Generic { public <U extends CharSequence> Generic(U u) {} }");
 	}
 
 	public void testCaughtConstructorExceptionIsNotFlaggedAsNeverThrown() {
@@ -107,6 +113,60 @@ public class AliasConstructorTest extends AliasIdeTestBase {
 
 	public void testVarargsConstructorAcceptsSeveralArguments() {
 		assertEquals(List.of(), highlightErrors(host("java.lang.ProcessBuilder", "PB", "Object m() { return new PB(\"ls\", \"-l\"); }")));
+	}
+
+	public void testClassTypeParameterInConstructorTakesTheTypeArgument() {
+		assertEquals(List.of(), highlightErrors(host("lib.Boxed", "GB", "Object m() { return new GB<String>(\"x\"); }")));
+	}
+
+	public void testClassTypeParameterInConstructorRejectsAMismatchedArgument() {
+		assertFalse(highlightErrors(host("lib.Boxed", "GB", "Object m() { return new GB<String>(1); }")).isEmpty());
+	}
+
+	public void testClassTypeParameterVarargsConstructorAcceptsSeveralArguments() {
+		assertEquals(List.of(), highlightErrors(host("lib.Many", "GM", "Object m() { return new GM<String>(\"a\", \"b\"); }")));
+	}
+
+	public void testBoundedTypeParameterAcceptsAnInBoundDiamond() {
+		assertEquals(List.of(), highlightErrors(host("lib.NumberBox", "NB", "Object m() { return new NB<>(1); }")));
+	}
+
+	public void testBoundedTypeParameterRejectsAnOutOfBoundDiamond() {
+		assertFalse(highlightErrors(host("lib.NumberBox", "NB", "Object m() { return new NB<>(\"x\"); }")).isEmpty());
+	}
+
+	public void testBoundedTypeParameterRejectsAnOutOfBoundRawCall() {
+		assertFalse(highlightErrors(host("lib.NumberBox", "NB", "Object m() { return new NB(\"x\"); }")).isEmpty());
+	}
+
+	public void testBoundedTypeParameterRejectsAnOutOfBoundTypeArgument() {
+		assertFalse(highlightErrors(host("lib.NumberBox", "NB", "Object m() { return new NB<String>(\"x\"); }")).isEmpty());
+	}
+
+	public void testConstructorTypeParameterBoundedByClassTypeParameterAccepts() {
+		assertEquals(List.of(), highlightErrors(host("lib.Box", "BX", "Object m() { return new BX<CharSequence>(\"x\"); }")));
+	}
+
+	public void testConstructorTypeParameterBoundedByClassTypeParameterRejects() {
+		assertFalse(highlightErrors(host("lib.Box", "BX", "Object m() { return new BX<Integer>(\"x\"); }")).isEmpty());
+	}
+
+	public void testThrownClassTypeParameterCanBeCaught() {
+		assertEquals(List.of(), highlightErrors(host("lib.Failing", "FL",
+				"void m() { try { new FL<java.io.IOException>(); } catch (java.io.IOException e) {} }")));
+	}
+
+	public void testThrownClassTypeParameterMustBeHandled() {
+		List<String> errors = highlightErrors(host("lib.Failing", "FL", "void m() { new FL<java.io.IOException>(); }"));
+		assertTrue(errors.toString(), errors.stream().anyMatch(e -> e.contains("java.io.IOException")));
+	}
+
+	public void testConstructorTypeParameterIsInferred() {
+		assertEquals(List.of(), highlightErrors(host("lib.Generic", "GC", "Object m() { return new GC(\"x\"); }")));
+	}
+
+	public void testConstructorTypeParameterBoundIsChecked() {
+		assertFalse(highlightErrors(host("lib.Generic", "GC", "Object m() { return new GC(1); }")).isEmpty());
 	}
 
 	private static String host(String target, String alias, String body) {
