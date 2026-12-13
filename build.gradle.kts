@@ -43,6 +43,12 @@ tasks.register("buildIntellijPlugin") {
     dependsOn(intellijPluginBuild.task(":buildPlugin"))
 }
 
+tasks.register("verifyIntellijPlugin") {
+    group = "verification"
+    description = "Runs JetBrains' plugin verifier on the IDE plugin against the IDEs it supports (downloads them on demand)."
+    dependsOn(intellijPluginBuild.task(":verifyPlugin"))
+}
+
 tasks.register("runIntellijPlugin") {
     group = "run"
     description =

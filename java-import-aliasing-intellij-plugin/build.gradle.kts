@@ -1,6 +1,9 @@
+import groovy.json.JsonOutput
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.models.ProductRelease
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 
 plugins {
     java
@@ -25,12 +28,16 @@ repositories {
     }
 }
 
+val intellijIdeaVersion = "2026.1"
+val androidStudioVersion = "2026.2.2.11"
+
 dependencies {
     intellijPlatform {
-        intellijIdea("2026.1")
+        intellijIdea(intellijIdeaVersion)
         bundledPlugin("com.intellij.java")
         testFramework(TestFrameworkType.Platform)
         testFramework(TestFrameworkType.Plugin.Java)
+        pluginVerifier("1.411")
     }
     testImplementation("junit:junit:4.13.2")
 }
@@ -40,10 +47,52 @@ changelog {
     groups.empty()
 }
 
+val pluginSinceBuild = "261"
+val platformIde = "${IntelliJPlatformType.IntellijIdea.code}-$intellijIdeaVersion"
+val androidStudioIde = "${IntelliJPlatformType.AndroidStudio.code}-$androidStudioVersion"
+
+// The IDEs the verifier checks: the latest stable release of every IntelliJ version the plugin supports, newer ones
+// included although no tests run on them, plus the pinned Android Studio. Pre-releases are left out, so a release
+// isn't gated on an IDE that hasn't shipped. -PverifyIde=<one of them> (e.g. IU-2026.2.6) checks just that one, which
+// is how CI runs one IDE per job.
+tasks.printProductsReleases {
+    types = listOf(IntelliJPlatformType.IntellijIdea)
+    channels = listOf(ProductRelease.Channel.RELEASE)
+    sinceBuild = pluginSinceBuild
+}
+val allVerifyIdes = tasks.printProductsReleases.flatMap { it.productsReleases }.map { it + androidStudioIde }
+val verifyIdes = providers.gradleProperty("verifyIde").map { ide ->
+    val code = ide.substringBefore('-', "")
+    if (ide.substringAfter('-', "").isEmpty() || runCatching { IntelliJPlatformType.fromCode(code) }.isFailure) {
+        throw GradleException("-PverifyIde=$ide isn't <type code>-<version>, e.g. IU-2026.2.6 or $androidStudioIde")
+    }
+    listOf(ide)
+}.orElse(allVerifyIdes)
+
 intellijPlatform {
+    // On CI, extracted IDEs go to .intellijPlatform/ides/<type code>-<version>, so each one can be cached by version.
+    // Not locally: the plugin reuses any non-empty folder there, so an extraction interrupted by Ctrl-C would stay
+    // broken, where Gradle's own transform cache recovers.
+    caching {
+        ides {
+            enabled = providers.environmentVariable("CI").isPresent
+        }
+    }
+    // Fails on compatibility problems and on internal or override-only API use, which the Marketplace flags;
+    // experimental API use is only reported.
+    pluginVerification {
+        failureLevel = listOf(
+            VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
+            VerifyPluginTask.FailureLevel.INTERNAL_API_USAGES,
+            VerifyPluginTask.FailureLevel.OVERRIDE_ONLY_API_USAGES,
+        )
+        ides {
+            create(verifyIdes)
+        }
+    }
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
+            sinceBuild = pluginSinceBuild
         }
         // A snapshot build has no changelog section of its own, so it previews the Unreleased one; a release
         // build fails if its version's section is missing rather than shipping empty notes.
@@ -103,8 +152,6 @@ tasks.test {
     }
 }
 
-val androidStudioVersion = "2026.2.2.11"
-
 intellijPlatformTesting {
     runIde {
         register("runAndroidStudio") {
@@ -133,5 +180,20 @@ tasks.jar {
             rename { "LICENSE" }
         }
         from(rootDir.parentFile.resolve("GPL-3.0.txt"))
+    }
+}
+
+// CI's IDE folder names under .intellijPlatform/ides, as JSON: printCiBuildIdes for the IDEs the build and tests use
+// (no network), printCiIdes for those plus the verifier's (CI's matrix; reads JetBrains' release feed).
+tasks.register("printCiBuildIdes") {
+    doLast {
+        println(JsonOutput.toJson(mapOf("platform" to platformIde, "androidStudio" to androidStudioIde)))
+    }
+}
+
+tasks.register("printCiIdes") {
+    val verify = allVerifyIdes
+    doLast {
+        println(JsonOutput.toJson(mapOf("platform" to platformIde, "androidStudio" to androidStudioIde, "verify" to verify.get())))
     }
 }

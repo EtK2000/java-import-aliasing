@@ -178,6 +178,10 @@ they run in a real Android Studio under `testAndroidStudio` instead of `test`. T
 [`consumer/.../manual`](../consumer/src/test/java/com/etk2000/jia/consumer/manual), opened in the sandbox
 IDE (see *Try it live* above).
 
+`./gradlew verifyIntellijPlugin` runs JetBrains' plugin verifier against the latest release of every IntelliJ IDEA
+version the plugin supports, newer ones included, and the pinned Android Studio. It fails on compatibility
+problems and on internal API use, which the Marketplace flags. `-PverifyIde=IU-2026.2.6` checks a single IDE.
+
 ## License
 
 LGPL-3.0-or-later (`LICENSE-LGPL` at the repo root), like the rest of the toolchain. Installing this

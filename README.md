@@ -112,6 +112,7 @@ Everything runs from the root, no `-p` needed:
 ./gradlew :android-consumer:build # the Android sample app (needs an Android SDK)
 ./gradlew publishPluginToMavenLocal   # publish annotations + javac + gradle-plugin (with marker) to ~/.m2
 ./gradlew buildIntellijPlugin         # test + package the IDE plugin (pulls IntelliJ IDEA and Android Studio on demand)
+./gradlew verifyIntellijPlugin        # check the IDE plugin against the IDEs it supports with JetBrains' verifier
 ./gradlew runIntellijPlugin           # launch a sandboxed IntelliJ IDEA with the IDE plugin preloaded
 ./gradlew runAndroidStudioPlugin      # same, in a sandboxed Android Studio
 ```
