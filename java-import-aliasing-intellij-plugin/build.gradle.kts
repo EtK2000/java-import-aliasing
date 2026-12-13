@@ -72,23 +72,32 @@ intellijPlatform {
 // Tests in this package need Android Studio's own plugins, so they run only in testAndroidStudio.
 val androidStudioTests = "com.etk2000.jia.intellij.androidstudio.*"
 
-// A compiled stand-in for the Android SDK. It's named android.jar because Android Studio's SDK documentation
-// provider only claims classes from a jar of that name, and compiled here because Android Studio's JBR has no javac.
+// A compiled stand-in for the Android SDK, with external annotations like the SDK's annotations.zip. It's named
+// android.jar because Android Studio's SDK documentation provider only claims classes from a jar of that name, and
+// compiled here because Android Studio's JBR has no javac.
 val androidSdkStub = sourceSets.create("androidSdkStub")
 val androidSdkStubJar = tasks.register<Jar>("androidSdkStubJar") {
     from(androidSdkStub.output)
     archiveFileName = "android.jar"
     destinationDirectory = layout.buildDirectory.dir("androidSdkStub")
 }
+val androidSdkStubAnnotations = layout.projectDirectory.dir("src/androidSdkStub/annotations")
 
 fun Test.useAndroidSdkStub() {
     val stubJar = androidSdkStubJar.flatMap { it.archiveFile }
     inputs.file(stubJar)
-    jvmArgumentProviders.add { listOf("-Djia.androidSdkStubJar=${stubJar.get().asFile.absolutePath}") }
+    inputs.dir(androidSdkStubAnnotations)
+    jvmArgumentProviders.add {
+        listOf(
+            "-Djia.androidSdkStubJar=${stubJar.get().asFile.absolutePath}",
+            "-Djia.androidSdkStubAnnotations=${androidSdkStubAnnotations.asFile.absolutePath}",
+        )
+    }
 }
 
 tasks.test {
     useJUnit()
+    useAndroidSdkStub()
     filter {
         excludeTestsMatching(androidStudioTests)
     }

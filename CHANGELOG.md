@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - In Android Studio, quick documentation on an alias of an Android SDK class (`android.R`, `View`, ...) now shows
   that class's docs instead of a `class Alias extends Target` header.
 - An alias's completion item now shows its target's package instead of "default package".
+- An alias's constructors now keep the target constructor's annotations, on the constructor and on each
+  parameter, including the external ones a library like the Android SDK ships separately. Checks that read
+  them, like Android lint's `@IntDef` check, now apply through the alias.
 
 ## [1.0.1] - 2026-12-09
 

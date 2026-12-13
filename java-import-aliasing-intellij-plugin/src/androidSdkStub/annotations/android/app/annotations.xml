@@ -1,0 +1,12 @@
+<root>
+  <item name="android.app.NotificationChannel NotificationChannel(java.lang.String, java.lang.CharSequence, int)">
+    <annotation name="androidx.annotation.RequiresApi">
+      <val name="api" val="26" />
+    </annotation>
+  </item>
+  <item name="android.app.NotificationChannel NotificationChannel(java.lang.String, java.lang.CharSequence, int) 2">
+    <annotation name="androidx.annotation.IntDef">
+      <val name="value" val="{1, 2, 3}" />
+    </annotation>
+  </item>
+</root>

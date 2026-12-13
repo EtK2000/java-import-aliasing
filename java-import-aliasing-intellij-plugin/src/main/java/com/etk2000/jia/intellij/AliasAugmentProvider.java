@@ -1,5 +1,6 @@
 package com.etk2000.jia.intellij;
 
+import com.intellij.codeInsight.ExternalAnnotationsManager;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
@@ -12,12 +13,16 @@ import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiModifierListOwner;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.augment.PsiAugmentProvider;
 import com.intellij.psi.impl.light.LightMethodBuilder;
+import com.intellij.psi.impl.light.LightModifierList;
+import com.intellij.psi.impl.light.LightParameter;
+import com.intellij.psi.impl.light.LightParameterListBuilder;
 import com.intellij.psi.impl.light.LightPsiClassBuilder;
 import com.intellij.psi.impl.light.LightTypeParameterBuilder;
 import com.intellij.psi.impl.light.LightTypeParameterListBuilder;
@@ -25,6 +30,7 @@ import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiUtil;
+import com.intellij.util.ArrayUtil;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -137,7 +143,8 @@ final class AliasAugmentProvider extends PsiAugmentProvider {
 			}
 			LightMethodBuilder mirrored = constructor(synthetic, alias, constructor, access);
 			for (PsiParameter parameter : constructor.getParameterList().getParameters()) {
-				mirrored.addParameter(parameter.getName(), parameter.getType());
+				mirrored.addParameter(new LightParameter(parameter.getName(), parameter.getType(), mirrored,
+						JavaLanguage.INSTANCE, new MirroredAnnotations(parameter), parameter.isVarArgs()));
 			}
 			for (PsiClassType thrown : constructor.getThrowsList().getReferencedTypes()) {
 				mirrored.addException(thrown);
@@ -223,11 +230,40 @@ final class AliasAugmentProvider extends PsiAugmentProvider {
 		}
 	}
 
+	/**
+	 * A target constructor's or parameter's annotations, including the external ones a library like the Android SDK
+	 * ships outside its classes and keys by the target's own signature, such as the {@code @IntDef} lint checks
+	 * arguments against.
+	 */
+	private static final class MirroredAnnotations extends LightModifierList {
+		private final @NotNull PsiModifierListOwner source;
+
+		MirroredAnnotations(@NotNull PsiModifierListOwner source) {
+			super(source.getManager());
+			this.source = source;
+		}
+
+		@Override
+		public PsiAnnotation @NotNull [] getAnnotations() {
+			PsiAnnotation[] external = ExternalAnnotationsManager.getInstance(source.getProject())
+					.findExternalAnnotations(source);
+			return ArrayUtil.mergeArrays(source.getAnnotations(), external, PsiAnnotation.ARRAY_FACTORY);
+		}
+
+		@Override
+		public @Nullable PsiAnnotation findAnnotation(@NotNull String qualifiedName) {
+			PsiAnnotation own = source.getAnnotation(qualifiedName);
+			return own != null ? own : ExternalAnnotationsManager.getInstance(source.getProject())
+					.findExternalAnnotation(source, qualifiedName);
+		}
+	}
+
 	private static final class AliasConstructor extends LightMethodBuilder implements AliasedElement {
 		private final @NotNull PsiElement target;
 
 		AliasConstructor(@NotNull PsiManager manager, @NotNull String name, @NotNull PsiElement target) {
-			super(manager, JavaLanguage.INSTANCE, name);
+			super(manager, JavaLanguage.INSTANCE, name, new LightParameterListBuilder(manager, JavaLanguage.INSTANCE),
+					target instanceof PsiMethod constructor ? new MirroredAnnotations(constructor) : new LightModifierList(manager));
 			this.target = target;
 		}
 

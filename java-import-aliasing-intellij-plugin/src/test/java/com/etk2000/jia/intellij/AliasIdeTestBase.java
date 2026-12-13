@@ -5,13 +5,17 @@ import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.application.AccessToken;
 import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiType;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -91,6 +95,32 @@ public abstract class AliasIdeTestBase extends LightJavaCodeInsightFixtureTestCa
 				+ "    /** Doc for the target constructor. */ public Documented(long t) {}\n"
 				+ "    public long z() { return 0; }\n"
 				+ "}");
+	}
+
+	/** The stub {@code android.jar} Gradle builds from the {@code androidSdkStub} source set. */
+	protected static Path androidSdkStubJar() {
+		return stubPath("jia.androidSdkStubJar");
+	}
+
+	/** The external annotations for {@link #androidSdkStubJar()}, like the SDK's {@code annotations.zip}. */
+	protected static Path androidSdkStubAnnotations() {
+		return stubPath("jia.androidSdkStubAnnotations");
+	}
+
+	private static Path stubPath(String property) {
+		String path = System.getProperty(property);
+		assertNotNull(property + " is unset: run the tests through Gradle", path);
+		return Path.of(path);
+	}
+
+	protected List<PsiMethod> aliasConstructors(String target) {
+		PsiClass host = myFixture.addClass("@com.etk2000.jia.Import(type = " + target + ".class, as = \"A\")\n"
+				+ "public class CtorHost {}");
+		return List.of(host.findInnerClassByName("A", false).getConstructors());
+	}
+
+	protected static List<String> annotationNames(PsiAnnotation[] annotations) {
+		return Arrays.stream(annotations).map(PsiAnnotation::getQualifiedName).toList();
 	}
 
 	protected static LookupElement lookupItem(LookupElement[] items, String lookupString) {

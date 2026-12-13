@@ -34,7 +34,7 @@ public class AndroidSdkAliasDocumentationTest extends AliasIdeTestBase {
 	@Override
 	protected void setUp() throws Exception {
 		super.setUp();
-		Path jar = androidJar();
+		Path jar = androidSdkStubJar();
 		PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "android-sdk", jar.getParent().toString(),
 				jar.getFileName().toString());
 		FacetType<?, ?> androidFacetType = FacetTypeRegistry.getInstance().findFacetType("android");
@@ -65,12 +65,6 @@ public class AndroidSdkAliasDocumentationTest extends AliasIdeTestBase {
 		finally {
 			super.tearDown();
 		}
-	}
-
-	private static Path androidJar() {
-		String jar = System.getProperty("jia.androidSdkStubJar");
-		assertNotNull("jia.androidSdkStubJar is unset: run this via testAndroidStudio", jar);
-		return Path.of(jar);
 	}
 
 	private PsiClass androidR() {

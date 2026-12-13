@@ -2,11 +2,11 @@ package com.etk2000.jia.intellij;
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.lang.annotation.HighlightSeverity;
-import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassType;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiParameter;
 
 import java.util.Arrays;
 import java.util.List;
@@ -21,6 +21,9 @@ public class AliasConstructorTest extends AliasIdeTestBase {
 				+ "public Thrower(String p) throws java.io.IOException, InterruptedException {} }");
 		myFixture.addClass("package lib; public class Prot { protected Prot() {} Prot(int x) {} }");
 		myFixture.addClass("package lib; public class Priv { public Priv() {} private Priv(int x) {} }");
+		myFixture.addClass("package lib; public @interface Importance {}");
+		myFixture.addClass("package lib; public class Annotated { public Annotated(@Importance int a, long b) {} }");
+		myFixture.addClass("package lib; public class Old { @Deprecated public Old() {} }");
 	}
 
 	public void testCaughtConstructorExceptionIsNotFlaggedAsNeverThrown() {
@@ -36,18 +39,18 @@ public class AliasConstructorTest extends AliasIdeTestBase {
 	}
 
 	public void testEveryThrownTypeIsMirrored() {
-		PsiMethod constructor = mirroredConstructors("lib.Thrower").get(0);
+		PsiMethod constructor = aliasConstructors("lib.Thrower").get(0);
 		List<String> thrown = Arrays.stream(constructor.getThrowsList().getReferencedTypes())
 				.map(PsiClassType::getCanonicalText).toList();
 		assertEquals(List.of("java.io.IOException", "java.lang.InterruptedException"), thrown);
 	}
 
 	public void testPublicConstructorStaysPublic() {
-		assertTrue(mirroredConstructors("lib.Thrower").get(0).hasModifierProperty(PsiModifier.PUBLIC));
+		assertTrue(aliasConstructors("lib.Thrower").get(0).hasModifierProperty(PsiModifier.PUBLIC));
 	}
 
 	public void testProtectedConstructorStaysProtected() {
-		List<PsiMethod> constructors = mirroredConstructors("lib.Prot");
+		List<PsiMethod> constructors = aliasConstructors("lib.Prot");
 		assertEquals(1, constructors.size());
 		assertTrue(constructors.get(0).hasModifierProperty(PsiModifier.PROTECTED));
 	}
@@ -73,18 +76,41 @@ public class AliasConstructorTest extends AliasIdeTestBase {
 	}
 
 	public void testPrivateConstructorIsNotMirrored() {
-		List<PsiMethod> constructors = mirroredConstructors("lib.Priv");
+		List<PsiMethod> constructors = aliasConstructors("lib.Priv");
 		assertEquals(1, constructors.size());
 		assertEquals(0, constructors.get(0).getParameterList().getParametersCount());
+	}
+
+	public void testParameterAnnotationIsMirrored() {
+		PsiParameter a = aliasConstructors("lib.Annotated").get(0).getParameterList().getParameter(0);
+		assertEquals(List.of("lib.Importance"), annotationNames(a.getAnnotations()));
+	}
+
+	public void testConstructorAnnotationIsMirrored() {
+		assertEquals(List.of("java.lang.Deprecated"),
+				annotationNames(aliasConstructors("lib.Old").get(0).getAnnotations()));
+	}
+
+	public void testUnannotatedConstructorGetsNoAnnotation() {
+		assertEquals(List.of(), annotationNames(aliasConstructors("lib.Thrower").get(0).getAnnotations()));
+	}
+
+	public void testUnannotatedParameterGetsNoAnnotation() {
+		PsiParameter p = aliasConstructors("lib.Thrower").get(0).getParameterList().getParameter(0);
+		assertEquals(List.of(), annotationNames(p.getAnnotations()));
+	}
+
+	public void testAnnotationStaysOnItsOwnParameter() {
+		PsiParameter b = aliasConstructors("lib.Annotated").get(0).getParameterList().getParameter(1);
+		assertEquals(List.of(), annotationNames(b.getAnnotations()));
+	}
+
+	public void testVarargsConstructorAcceptsSeveralArguments() {
+		assertEquals(List.of(), highlightErrors(host("java.lang.ProcessBuilder", "PB", "Object m() { return new PB(\"ls\", \"-l\"); }")));
 	}
 
 	private static String host(String target, String alias, String body) {
 		return "@com.etk2000.jia.Import(type = " + target + ".class, as = \"" + alias + "\")\n"
 				+ "public class Demo {\n    " + body + "\n}\n";
-	}
-
-	private List<PsiMethod> mirroredConstructors(String target) {
-		PsiClass host = myFixture.addClass(host(target, "A", "").replace("class Demo", "class CtorHost"));
-		return List.of(host.findInnerClassByName("A", false).getConstructors());
 	}
 }
