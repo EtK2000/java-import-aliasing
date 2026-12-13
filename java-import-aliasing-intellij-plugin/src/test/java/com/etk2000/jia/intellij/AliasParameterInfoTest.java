@@ -4,10 +4,14 @@ import com.intellij.codeInsight.hint.ShowParameterInfoHandler;
 import com.intellij.codeInsight.hint.api.impls.MethodParameterInfoHandler;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.lang.parameterInfo.ParameterInfoHandler;
+import com.intellij.lang.parameterInfo.ParameterInfoUIContext.ParameterHtmlPresentation;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpressionList;
 import com.intellij.testFramework.utils.parameterInfo.MockCreateParameterInfoContext;
 import com.intellij.testFramework.utils.parameterInfo.MockParameterInfoUIContext;
+
+import java.util.List;
+import java.util.Map;
 
 public class AliasParameterInfoTest extends AliasIdeTestBase {
 
@@ -35,6 +39,17 @@ public class AliasParameterInfoTest extends AliasIdeTestBase {
 		ui.setCurrentParameterIndex(activeParam);
 		handler.updateUI(items[0], ui);
 		return ui;
+	}
+
+	public void testSignatureHtmlPresentationRewritesThroughRaw() {
+		MockParameterInfoUIContext<PsiElement> downstream = new MockParameterInfoUIContext<>(null);
+		new RewritingUIContext(downstream, Map.of("JDate", "Date")).setupSignatureHtmlPresentation(List.of(
+				new ParameterHtmlPresentation("JDate a", null, false),
+				new ParameterHtmlPresentation("int b", null, false)), 0, ", ", false);
+		assertTrue("the signature reaches the delegate as raw HTML: " + downstream.getText(), downstream.isTextRaw());
+		assertTrue("the current parameter is bold and reads as the target: " + downstream.getText(),
+				downstream.getText().contains("<b>Date a</b>"));
+		assertFalse("the alias doesn't leak: " + downstream.getText(), downstream.getText().contains("JDate"));
 	}
 
 	private void configureMakeCall() {

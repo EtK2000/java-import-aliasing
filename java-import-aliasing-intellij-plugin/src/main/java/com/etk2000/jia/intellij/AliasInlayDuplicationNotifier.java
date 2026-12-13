@@ -1,6 +1,5 @@
 package com.etk2000.jia.intellij;
 
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInsight.hints.declarative.DeclarativeInlayHintsSettings;
 import com.intellij.codeInsight.hints.declarative.impl.DeclarativeInlayHintsPassFactory;
 import com.intellij.notification.Notification;
@@ -10,7 +9,11 @@ import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiJavaFile;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -112,13 +115,24 @@ final class AliasInlayDuplicationNotifier {
 				+ " to keep only the alias-resolved version.";
 		Notification notification = group.createNotification("Duplicate type hints", content, NotificationType.INFORMATION);
 		notification.addAction(NotificationAction.createSimple("Disable the built-in hint" + (plural ? "s" : ""), () -> {
-			for (Surface surface : duplicated) {
-				settings.setProviderEnabled(surface.builtinProviderId(), false);
-			}
-			DeclarativeInlayHintsPassFactory.Companion.resetModificationStamp();
-			DaemonCodeAnalyzer.getInstance(project).restart("Java Import Aliasing: disabled a duplicated built-in inlay hint");
+			disableBuiltins(settings, duplicated);
 			notification.expire();
 		}));
 		notification.notify(project);
+	}
+
+	@VisibleForTesting
+	static void disableBuiltins(DeclarativeInlayHintsSettings settings, List<Surface> duplicated) {
+		for (Surface surface : duplicated) {
+			settings.setProviderEnabled(surface.builtinProviderId(), false);
+		}
+		// The settings are application-wide, so every open project's Java editors go stale, not just this one's.
+		for (Editor editor : EditorFactory.getInstance().getAllEditors()) {
+			Project owner = editor.getProject();
+			if (owner != null && !owner.isDisposed()
+					&& PsiDocumentManager.getInstance(owner).getPsiFile(editor.getDocument()) instanceof PsiJavaFile) {
+				DeclarativeInlayHintsPassFactory.Companion.scheduleRecompute(editor, owner);
+			}
+		}
 	}
 }

@@ -1,15 +1,17 @@
 package com.etk2000.jia.intellij;
 
 import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
-import com.intellij.lang.parameterInfo.ParameterInfoUIContext.ParameterHtmlPresentation;
 import com.intellij.psi.PsiElement;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.Color;
-import java.util.List;
 import java.util.Map;
 
+/**
+ * Rewrites aliases in what the parameter-info popup shows. The internal {@code setupSignatureHtmlPresentation} is left
+ * to its default, which builds the signature and hands it to {@link #setupRawUIComponentPresentation}, rewritten here.
+ */
 final class RewritingUIContext implements ParameterInfoUIContext {
 	private final ParameterInfoUIContext delegate;
 	private final Map<String, String> aliases;
@@ -30,12 +32,6 @@ final class RewritingUIContext implements ParameterInfoUIContext {
 	@Override
 	public void setupRawUIComponentPresentation(String htmlText) {
 		delegate.setupRawUIComponentPresentation(AliasRewrite.of(htmlText, aliases).text());
-	}
-
-	@Override
-	public void setupSignatureHtmlPresentation(List<ParameterHtmlPresentation> parameters, int currentParameterIndex,
-			String delimiter, boolean isDeprecated) {
-		delegate.setupSignatureHtmlPresentation(parameters, currentParameterIndex, delimiter, isDeprecated);
 	}
 
 	@Override

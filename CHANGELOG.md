@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   them, like Android lint's `@IntDef` check, now apply through the alias.
 - Calling a constructor through an alias of a generic class (`new Alias<String>("x")`, `new Alias<>(1)`) no longer
   shows a false error, and the target's type-parameter bounds are now checked through the alias, as javac does.
+- The IDE plugin no longer uses internal IntelliJ APIs. Parameter info's signature view also shows an alias's
+  target now, where it used to show the alias.
 
 ## [1.0.1] - 2026-12-09
 

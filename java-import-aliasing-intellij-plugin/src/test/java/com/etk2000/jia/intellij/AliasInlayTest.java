@@ -4,6 +4,7 @@ import com.intellij.codeInsight.hints.JavaImplicitTypeDeclarativeInlayHintsProvi
 import com.intellij.codeInsight.hints.JavaLambdaParameterTypeHintsProvider;
 import com.intellij.codeInsight.hints.declarative.CollapseState;
 import com.intellij.codeInsight.hints.declarative.CollapsiblePresentationTreeBuilder;
+import com.intellij.codeInsight.hints.declarative.DeclarativeInlayHintsSettings;
 import com.intellij.codeInsight.hints.declarative.HintFormat;
 import com.intellij.codeInsight.hints.declarative.InlayActionData;
 import com.intellij.codeInsight.hints.declarative.InlayHintsCollector;
@@ -164,6 +165,27 @@ public class AliasInlayTest extends AliasIdeTestBase {
 
 		@Override
 		public void toggleButton(Function1<? super PresentationTreeBuilder, Unit> builder) {
+		}
+	}
+
+	public void testDisablingDuplicatesTurnsOffOnlyTheBuiltinProvider() {
+		// An open Java editor, so the hints-recompute path runs (it has no observable result to assert on).
+		myFixture.configureByText("Open.java", "class Open {}");
+		DeclarativeInlayHintsSettings settings = DeclarativeInlayHintsSettings.Companion.getInstance();
+		AliasInlayDuplicationNotifier.Surface types = AliasInlayDuplicationNotifier.SURFACES.get(0);
+		Boolean builtinBefore = settings.isProviderEnabled(types.builtinProviderId());
+		Boolean aliasBefore = settings.isProviderEnabled(types.aliasProviderId());
+		settings.setProviderEnabled(types.builtinProviderId(), true);
+		try {
+			AliasInlayDuplicationNotifier.disableBuiltins(settings, List.of(types));
+			assertEquals(Boolean.FALSE, settings.isProviderEnabled(types.builtinProviderId()));
+			assertEquals("the alias-aware provider is left alone", aliasBefore,
+					settings.isProviderEnabled(types.aliasProviderId()));
+		}
+		finally {
+			// The settings can't be unset, so an unset provider goes back to its default value.
+			settings.setProviderEnabled(types.builtinProviderId(),
+					builtinBefore != null ? builtinBefore : types.builtinEnabledByDefault());
 		}
 	}
 }
