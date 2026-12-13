@@ -51,6 +51,7 @@ tasks.withType<Test>().configureEach {
     dependsOn(functionalTestArtifacts)
     systemProperty("importAlias.version", project.version.toString())
     systemProperty("importAlias.agpVersion", libs.plugins.android.application.get().version.requiredVersion)
+    systemProperty("importAlias.compileSdk", libs.versions.android.compileSdk.get())
     doFirst {
         systemProperty(
             "importAlias.artifactDirs",

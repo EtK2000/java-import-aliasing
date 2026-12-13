@@ -3,23 +3,26 @@ val pluginBuild = gradle.includedBuild("plugin")
 
 tasks.register("build") {
     group = "build"
-    description = "Builds and tests the plugin modules and the consumer."
+    description = "Builds and tests the plugin modules and the consumers."
     dependsOn(pluginBuild.task(":build"))
     dependsOn(":consumer:build")
+    dependsOn(":android-consumer:build")
 }
 
 tasks.register("check") {
     group = "verification"
-    description = "Runs the plugin modules' tests and the consumer's tests."
+    description = "Runs the plugin modules' tests and the consumers' tests."
     dependsOn(pluginBuild.task(":check"))
     dependsOn(":consumer:check")
+    dependsOn(":android-consumer:check")
 }
 
 tasks.register("clean") {
     group = "build"
-    description = "Cleans the plugin modules and the consumer."
+    description = "Cleans the plugin modules and the consumers."
     dependsOn(pluginBuild.task(":clean"))
     dependsOn(":consumer:clean")
+    dependsOn(":android-consumer:clean")
 }
 
 tasks.register("publishPluginToMavenLocal") {

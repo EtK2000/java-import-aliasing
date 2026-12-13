@@ -100,6 +100,8 @@ class ImportAliasGradlePluginFunctionalTest {
 	void realAndroidBuildRewritesAlias() throws IOException {
 		final var agpVersion = System.getProperty("importAlias.agpVersion");
 		assertNotNull(agpVersion, "importAlias.agpVersion system property must be set by the build");
+		final var compileSdk = System.getProperty("importAlias.compileSdk");
+		assertNotNull(compileSdk, "importAlias.compileSdk system property must be set by the build");
 		final var sourceSets = List.of("main", "test", "androidTest");
 		write("settings.gradle", """
 				pluginManagement {
@@ -117,9 +119,9 @@ class ImportAliasGradlePluginFunctionalTest {
 				%s
 				android {
 				    namespace 'demo.app'
-				    compileSdk 36
+				    compileSdk %s
 				}
-				""".formatted(agpVersion, flatDirRepo()));
+				""".formatted(agpVersion, flatDirRepo(), compileSdk));
 		write("src/main/AndroidManifest.xml", "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"/>\n");
 		for (final var sourceSet : sourceSets)
 			write("src/" + sourceSet + "/java/demo/" + sourceSet + "/AliasUser.java", aliasUser("demo." + sourceSet));

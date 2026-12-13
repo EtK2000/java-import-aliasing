@@ -156,15 +156,16 @@ close that IDE window.
 ./gradlew runAndroidStudioPlugin
 ```
 
-The same in a sandboxed Android Studio. Some behaviour only shows in an Android project, such as quick docs
-on an alias of an Android SDK class, so open one in it.
+The same in a sandboxed Android Studio. Open [`android-consumer`](../android-consumer) in it for what only
+an Android project shows, such as quick docs on an alias of an Android SDK class.
 
 The [`consumer/.../manual`](../consumer/src/test/java/com/etk2000/jia/consumer/manual) directory holds
 the manual review beds: sample files you open and eyeball, as opposed to the automated headless
 tests. `InspectionSamples` (each inspection highlights live; Alt-Enter runs its quick-fix),
 `AliasKindSamples` (enum / record / annotation / generic / nested-class targets),
 `HighlightFilterSamples` (the subclass-of and record edges that must stay error-free), and
-`InlayHintSamples` / `ParameterInfoSamples` (the hint and parameter-info rewrites).
+`InlayHintSamples` / `ParameterInfoSamples` (the hint and parameter-info rewrites). Android Studio has its
+own, described in [`android-consumer`](../android-consumer)'s README.
 
 ## Tests
 

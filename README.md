@@ -86,12 +86,13 @@ java-import-aliasing/
 │   ├── java-import-aliasing-javac/           #   the javac plugin: the AST rewrite + service registration
 │   └── java-import-aliasing-gradle-plugin/   #   the Gradle plugin: wires ImportAlias into JavaCompile
 ├── consumer/                                 # a runnable example that applies the plugin (+ manual/ IDE-review beds)
+├── android-consumer/                         # a minimal Android app that applies it (+ Android-only manual/ beds)
 └── java-import-aliasing-intellij-plugin/     # companion IDE plugin so IntelliJ/Android Studio resolve aliases
 ```
 
 `plugin/` is its own build, `includeBuild`-ed at the settings top level, so it stays independently
 publishable and still supplies the `com.etk2000.import-alias` plugin (plus the javac/annotations jars,
-by coordinate) to `consumer` with no publishing step. It has to be a separate build: Gradle won't let a
+by coordinate) to `consumer` and `android-consumer` with no publishing step. It has to be a separate build: Gradle won't let a
 subproject apply a plugin built by a sibling subproject in the same build.
 
 `java-import-aliasing-intellij-plugin/` is also its own build, `includeBuild`-ed so the IDE imports it
@@ -104,12 +105,13 @@ build it only via the `buildIntellijPlugin` task below. See
 Everything runs from the root, no `-p` needed:
 
 ```bash
-./gradlew build          # compile + test the plugin modules AND the consumer
-./gradlew check          # just the tests
+./gradlew build          # compile + test the plugin modules AND both consumers (needs an Android SDK)
+./gradlew check          # just the tests (needs an Android SDK)
 ./gradlew clean          # clean everything
 ./gradlew :consumer:test # just the end-to-end demo
+./gradlew :android-consumer:build # the Android sample app (needs an Android SDK)
 ./gradlew publishPluginToMavenLocal   # publish annotations + javac + gradle-plugin (with marker) to ~/.m2
-./gradlew buildIntellijPlugin         # test + package the IDE plugin (pulls the ~1.5GB IDE platform on demand)
+./gradlew buildIntellijPlugin         # test + package the IDE plugin (pulls IntelliJ IDEA and Android Studio on demand)
 ./gradlew runIntellijPlugin           # launch a sandboxed IntelliJ IDEA with the IDE plugin preloaded
 ./gradlew runAndroidStudioPlugin      # same, in a sandboxed Android Studio
 ```
@@ -247,6 +249,7 @@ Two licenses, split so that using the toolchain carries no obligations while cha
 |---------------------------------------------|-------------------|-------------------------------------------------------|
 | `plugin/java-import-aliasing-annotations`   | Apache-2.0        | the only artifact that reaches your compile classpath |
 | `consumer`                                  | Apache-2.0        | example code, meant to be copied                      |
+| `android-consumer`                          | Apache-2.0        | example code, meant to be copied                      |
 | `plugin/java-import-aliasing-javac`         | LGPL-3.0-or-later | the alias rewrite itself                              |
 | `plugin/java-import-aliasing-gradle-plugin` | LGPL-3.0-or-later |                                                       |
 | `java-import-aliasing-intellij-plugin`      | LGPL-3.0-or-later |                                                       |

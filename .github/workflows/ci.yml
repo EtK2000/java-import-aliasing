@@ -39,6 +39,7 @@ jobs:
           name: test-reports-jdk-${{ matrix.jdk }}
           path: |
             consumer/build/reports/tests/
+            android-consumer/build/reports/tests/
             plugin/*/build/reports/tests/
           if-no-files-found: ignore
 
