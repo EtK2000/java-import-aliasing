@@ -9,17 +9,25 @@ import com.intellij.codeInsight.lookup.LookupElementPresentation;
 import com.intellij.codeInsight.lookup.LookupElementPresentation.TextFragment;
 import com.intellij.codeInsight.lookup.LookupElementRenderer;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.util.PsiFormatUtil;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import java.awt.Color;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
-/** Shows an aliased member's type and tail text in the completion popup as the target type. */
+/**
+ * Shows an aliased member's type and tail text in the completion popup as the target type, and an alias's own item
+ * in its target's package rather than the default package its synthetic class reports.
+ */
 final class AliasCompletionContributor extends CompletionContributor {
 
 	@Override
@@ -28,9 +36,10 @@ final class AliasCompletionContributor extends CompletionContributor {
 		result.runRemainingContributors(parameters, completionResult -> {
 			LookupElement element = completionResult.getLookupElement();
 			Map<String, String> aliases = aliasesFor(element, aliasesByClass);
-			result.passResult(aliases.isEmpty()
+			UnaryOperator<String> relocation = relocation(element.getPsiElement());
+			result.passResult(aliases.isEmpty() && relocation == null
 					? completionResult
-					: completionResult.withLookupElement(rewritingDecorator(element, aliases)));
+					: completionResult.withLookupElement(rewritingDecorator(element, aliases, relocation)));
 		});
 	}
 
@@ -48,15 +57,41 @@ final class AliasCompletionContributor extends CompletionContributor {
 		return cache.computeIfAbsent(declaring, AliasScope::inScopeAliasNames);
 	}
 
+	/**
+	 * Swaps an alias item's package label, which ends a tail fragment as {@code " label"} or {@code "(label)"},
+	 * for its target's; null when the item isn't an alias with a target.
+	 */
+	private static @Nullable UnaryOperator<String> relocation(@Nullable PsiElement item) {
+		// With constructors shown in completion, an alias's item is one of its constructors.
+		PsiClass alias = item instanceof PsiMethod constructor && item instanceof AliasedElement
+				? constructor.getContainingClass()
+				: item instanceof PsiClass aliasClass ? aliasClass : null;
+		PsiClass target = AliasedElement.targetClass(alias);
+		if (alias == null || target == null) {
+			return null;
+		}
+		String from = PsiFormatUtil.getPackageDisplayName(alias);
+		String to = PsiFormatUtil.getPackageDisplayName(target);
+		return text -> {
+			int at = text.lastIndexOf(from);
+			String after = at < 0 ? null : text.substring(at + from.length());
+			return after != null && (after.isEmpty() || after.equals(")")) ? text.substring(0, at) + to + after : null;
+		};
+	}
+
 	private static @NotNull LookupElement rewritingDecorator(
 			@NotNull LookupElement element,
-			@NotNull Map<String, String> aliases
+			@NotNull Map<String, String> aliases,
+			@Nullable UnaryOperator<String> relocation
 	) {
 		return LookupElementDecorator.withRenderer(element, new LookupElementRenderer<>() {
 			@Override
 			public void renderElement(LookupElementDecorator<LookupElement> decorator, LookupElementPresentation presentation) {
 				decorator.getDelegate().renderElement(presentation);
 				rewritePresentation(presentation, aliases);
+				if (relocation != null) {
+					replaceTail(presentation, relocation);
+				}
 			}
 		});
 	}
@@ -69,10 +104,14 @@ final class AliasCompletionContributor extends CompletionContributor {
 			presentation.setTypeText(type, presentation.getTypeIcon());
 			presentation.setTypeGrayed(grayed);
 		}
-		rewriteTail(presentation, aliases);
+		replaceTail(presentation, text -> rewrite(text, aliases));
 	}
 
-	private static void rewriteTail(@NotNull LookupElementPresentation presentation, @NotNull Map<String, String> aliases) {
+	/** Applies {@code rewrite} to each tail fragment, keeping its styling; a null result leaves the fragment as is. */
+	private static void replaceTail(
+			@NotNull LookupElementPresentation presentation,
+			@NotNull UnaryOperator<@Nullable String> rewrite
+	) {
 		List<TextFragment> fragments = presentation.getTailFragments();
 		if (fragments.isEmpty()) {
 			return;
@@ -84,13 +123,19 @@ final class AliasCompletionContributor extends CompletionContributor {
 		boolean changed = false;
 		for (int i = 0; i < count; i++) {
 			TextFragment fragment = fragments.get(i);
-			String rewritten = rewrite(fragment.text, aliases);
+			String rewritten = rewrite.apply(fragment.text);
 			changed |= rewritten != null;
 			texts[i] = rewritten != null ? rewritten : fragment.text;
 			grayed[i] = fragment.isGrayed();
 			italic[i] = fragment.isItalic();
 		}
 		if (!changed) {
+			return;
+		}
+		// Only setTailText(String, Color) colors a tail, and it makes that tail a single fragment.
+		Color color = fragments.get(0).getForegroundColor();
+		if (count == 1 && color != null) {
+			presentation.setTailText(texts[0], color);
 			return;
 		}
 		presentation.clearTail();

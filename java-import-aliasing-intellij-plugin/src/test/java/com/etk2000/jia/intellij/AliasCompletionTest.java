@@ -1,8 +1,12 @@
 package com.etk2000.jia.intellij;
 
+import com.intellij.codeInsight.completion.CompletionType;
+import com.intellij.codeInsight.lookup.Lookup;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
+import com.intellij.openapi.util.registry.Registry;
 
+import java.awt.Color;
 import java.util.Map;
 
 public class AliasCompletionTest extends AliasIdeTestBase {
@@ -76,6 +80,15 @@ public class AliasCompletionTest extends AliasIdeTestBase {
 		assertEquals("an alias-free type text is left alone", "long", presentation.getTypeText());
 	}
 
+	public void testPresentationRewritesColoredTailKeepingItsColor() {
+		LookupElementPresentation presentation = new LookupElementPresentation();
+		presentation.setItemText("make");
+		presentation.setTailText(" (TAlias)", Color.RED);
+		AliasCompletionContributor.rewritePresentation(presentation, TALIAS);
+		assertEquals(" (Target)", presentation.getTailText());
+		assertEquals(Color.RED, presentation.getTailFragments().get(0).getForegroundColor());
+	}
+
 	public void testPresentationAliasFreeIsNoOp() {
 		LookupElementPresentation presentation = new LookupElementPresentation();
 		presentation.setItemText("label");
@@ -98,12 +111,7 @@ public class AliasCompletionTest extends AliasIdeTestBase {
 	}
 
 	private static LookupElementPresentation present(LookupElement[] items, String lookupString) {
-		for (LookupElement item : items) {
-			if (lookupString.equals(item.getLookupString())) {
-				return LookupElementPresentation.renderElement(item);
-			}
-		}
-		throw new AssertionError("no completion item '" + lookupString + "'");
+		return LookupElementPresentation.renderElement(lookupItem(items, lookupString));
 	}
 
 	public void testCompletionRewritesFieldTypeText() {
@@ -156,5 +164,67 @@ public class AliasCompletionTest extends AliasIdeTestBase {
 		assertNotNull("two matching aliases keep the completion list open", items);
 		assertEquals("completing the alias as a type shows and inserts the alias name, not the target",
 				"TAlias", present(items, "TAlias").getItemText());
+	}
+
+	private LookupElement[] completeTypeNamesInPackagedHost() {
+		myFixture.configureByText("Host.java", "package host;\n"
+				+ "@com.etk2000.jia.Import(type = lib.Target.class, as = \"TAlias\")\n"
+				+ "public class Host {\n    T<caret> field;\n}\n");
+		return myFixture.complete(CompletionType.BASIC, 2);
+	}
+
+	public void testCompletionAliasTypeItemShowsTargetPackage() {
+		LookupElement[] items = completeTypeNamesInPackagedHost();
+		String aliasTail = present(items, "TAlias").getTailText();
+		assertFalse("the alias is not in the default package: " + aliasTail, aliasTail.contains("default package"));
+		assertEquals("the alias reads as living in its target's package", present(items, "Target").getTailText(), aliasTail);
+	}
+
+	public void testCompletionRealTypeItemKeepsItsPackage() {
+		assertTrue(present(completeTypeNamesInPackagedHost(), "Target").getTailText().contains("lib"));
+	}
+
+	private String smartNewTail(String declaredType, String lookupString) {
+		myFixture.configureByText("Host.java", "package host;\n"
+				+ "@com.etk2000.jia.Import(type = java.lang.Runnable.class, as = \"JRun\")\n"
+				+ "public class Host {\n    " + declaredType + " r = new <caret>\n}\n");
+		return present(myFixture.complete(CompletionType.SMART), lookupString).getTailText();
+	}
+
+	public void testCompletionAnonymousAliasItemShowsTargetPackage() {
+		assertEquals("the anonymous-class item reads like the target's", smartNewTail("Runnable", "Runnable"),
+				smartNewTail("JRun", "JRun"));
+	}
+
+	public void testCompletionAliasConstructorItemShowsTargetPackage() {
+		Registry.get("java.completion.show.constructors").setValue(true, getTestRootDisposable());
+		myFixture.configureByText("Host.java", "package host;\n"
+				+ "@com.etk2000.jia.Import(type = lib.Target.class, as = \"TAlias\")\n"
+				+ "public class Host {\n    TAlias x = new TA<caret>\n}\n");
+		String tail = present(myFixture.completeBasic(), "TAlias").getTailText();
+		assertTrue("the constructor item reads as living in its target's package: " + tail, tail.endsWith("(lib)"));
+	}
+
+	public void testCompletingAliasInsertsAliasWithoutImportingTarget() {
+		myFixture.configureByText("Host.java", "package host;\n"
+				+ "@com.etk2000.jia.Import(type = lib.Target.class, as = \"TAlias\")\n"
+				+ "@com.etk2000.jia.Import(type = lib.Other.class, as = \"TAlt\")\n"
+				+ "public class Host {\n    TA<caret> field;\n}\n");
+		LookupElement alias = lookupItem(myFixture.completeBasic(), "TAlias");
+		myFixture.getLookup().setCurrentItem(alias);
+		myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR);
+		String text = myFixture.getEditor().getDocument().getText();
+		assertTrue("the alias name is inserted: " + text, text.contains("    TAlias field;"));
+		assertFalse("the target is not imported: " + text, text.contains("import lib.Target"));
+		assertFalse("the target is not spelled out: " + text, text.contains("lib.Target field"));
+	}
+
+	public void testCompletionAliasOfUnresolvedTargetKeepsItsTail() {
+		myFixture.configureByText("Host.java", "package host;\n"
+				+ "@com.etk2000.jia.Import(type = Missing.class, as = \"MAlias\")\n"
+				+ "@com.etk2000.jia.Import(type = lib.Target.class, as = \"MTarget\")\n"
+				+ "public class Host {\n    MA<caret> field;\n}\n");
+		assertEquals("with no target to relocate to, the platform's label stands", " default package",
+				present(myFixture.completeBasic(), "MAlias").getTailText());
 	}
 }
